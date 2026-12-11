@@ -15,39 +15,39 @@ curl https://rustwasm.github.io/wasm-pack/installer/init.sh -sSf | sh
 
 ## Notes
 
-- Stockage : collection `programs`, un document `{ _id, name, kind, content }` par programme.
-  - `kind = blocks` : `content` est un workspace Blockly (objet).
-  - `kind = code` : `content` est le source du programme (chaine).
+- Storage: `programs` collection, one `{ _id, name, kind, content }` document per program.
+  - `kind = blocks`: `content` is a Blockly workspace (object).
+  - `kind = code`: `content` is the program source (string).
 
-- Interpreter :
-  - Interpreter : https://github.com/hashemi/cloxpp
+- Interpreter:
+  - Interpreter: https://github.com/hashemi/cloxpp
 
 ```
-Le programme doit être infini avec boucles et sleep
+The program must be infinite, with loops and sleep
 
-Opcodes sur 8 bytes + 24 bytes arguments
+Opcodes of 8 bits + 24 bits of argument
 
-4 fonctions :
+4 functions:
 - sleep(ms)
 - (r, g, b) = get(index)
 - set(index, r, g, b)
-- res = len() // longueur de la guirlande 
+- res = len() // length of the light string
 
-Variables locales de type i32
-(Autant qu'on veut, initialisé a 0, le compiler traduit nom => index, et le runtime alloue les index nouveau a la volée)
+Local variables of type i32
+(As many as wanted, initialized to 0, the compiler maps name => index, and the runtime allocates new indices on the fly)
 
 If/loop/break/continue
-=> Label, jumps conditionnels si 0 ou si !0, jump inconditionnels
+=> Label, conditional jumps on 0 or on !0, unconditional jumps
 + - * / %
 Literals (i24 ?)
-Op < > != == ! Qui remplit un i32 a 1 ou 0
+Op < > != == ! which fills an i32 with 1 or 0
 ```
 
-- Blockly :
-  - Blockly custom generator : https://github.com/google/blockly-samples/tree/master/codelabs/custom_generator
-  - Blockly example : https://github.com/jaelle/blockly-page-editor/blob/gh-pages/blockly.html
-  - Blockly developer tools : https://google.github.io/blockly-samples/examples/developer-tools/index.html
+- Blockly:
+  - Blockly custom generator: https://github.com/google/blockly-samples/tree/master/codelabs/custom_generator
+  - Blockly example: https://github.com/jaelle/blockly-page-editor/blob/gh-pages/blockly.html
+  - Blockly developer tools: https://google.github.io/blockly-samples/examples/developer-tools/index.html
 
-- Wasm :
-  - Rust wasm : https://rustwasm.github.io/wasm-bindgen/examples/julia.html
-  - Wasm engine : https://rustwasm.github.io/docs/book/game-of-life/implementing.html
+- Wasm:
+  - Rust wasm: https://rustwasm.github.io/wasm-bindgen/examples/julia.html
+  - Wasm engine: https://rustwasm.github.io/docs/book/game-of-life/implementing.html
