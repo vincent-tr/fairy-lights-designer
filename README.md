@@ -8,6 +8,11 @@ rustup target add wasm32-unknown-unknown
 curl https://rustwasm.github.io/wasm-pack/installer/init.sh -sSf | sh
 ```
 
+## Release
+
+- bump DOCKER_PACKAGE_VERSION in Makefile
+- `make docker-publish`
+
 ## Notes
 
 - Stockage : collection `programs`, un document `{ _id, name, kind, content }` par programme.
