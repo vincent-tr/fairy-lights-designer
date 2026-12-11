@@ -18,17 +18,28 @@ use url::Url;
 
 use super::WebError;
 
+/// Editor a program is written in, and with it the meaning of `content`:
+/// a Blockly workspace object for `Blocks`, the source text for `Code`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "lowercase")]
+enum Kind {
+    Blocks,
+    Code,
+}
+
 #[derive(Debug, Deserialize, Serialize)]
 struct Program {
     #[serde(rename = "_id")]
     id: ObjectId,
     name: String,
+    kind: Kind,
     content: Bson,
 }
 
 #[derive(Debug, Deserialize, Serialize)]
 struct ProgramModel {
     name: String,
+    kind: Kind,
     content: Value,
 }
 
@@ -36,6 +47,7 @@ struct ProgramModel {
 struct ListItemModel {
     id: String,
     name: String,
+    kind: Kind,
 }
 
 type ListModel = Vec<ListItemModel>;
@@ -75,6 +87,7 @@ async fn create_program(
     let program = Program {
         id: oid,
         name: input.name,
+        kind: input.kind,
         content: bson::to_bson(&input.content).context("Failed to serialize content")?,
     };
 
@@ -102,6 +115,7 @@ async fn read_program(
 
     let model = ProgramModel {
         name: program.name,
+        kind: program.kind,
         content: program.content.into(),
     };
 
@@ -119,6 +133,7 @@ async fn update_program(
     let program = Program {
         id: oid,
         name: input.name,
+        kind: input.kind,
         content: bson::to_bson(&input.content).context("Failed to serialize content")?,
     };
 
@@ -167,6 +182,7 @@ async fn list_programs(State(db): State<Collection<Program>>) -> Result<Json<Lis
         .map(|program| ListItemModel {
             id: program.id.to_hex(),
             name: program.name,
+            kind: program.kind,
         })
         .collect();
 

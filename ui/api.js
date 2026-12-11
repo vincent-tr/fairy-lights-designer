@@ -1,12 +1,12 @@
 const BASE = '/api';
 
-export async function create(name, content) {
+export async function create(name, kind, content) {
   const response = await fetch(`${BASE}/create`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ name, content }),
+    body: JSON.stringify({ name, kind, content }),
   });
 
   await checkResponse(response);
@@ -22,13 +22,13 @@ export async function read(id) {
   return await response.json();
 }
 
-export async function update(id, name, content) {
+export async function update(id, name, kind, content) {
   const response = await fetch(`${BASE}/update/${id}`, {
     method: 'PUT',
     headers: {
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ name, content }),
+    body: JSON.stringify({ name, kind, content }),
   });
 
   await checkResponse(response);

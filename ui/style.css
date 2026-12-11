@@ -107,3 +107,112 @@ hr {
   align-self: stretch;
   resize: none;
 }
+
+#code {
+  flex: auto;
+  display: none;
+}
+
+#code-source {
+  flex: auto;
+  margin: 5px;
+  font-family: monospace;
+  font-size: 15px;
+  resize: none;
+}
+
+#new-dialog menu {
+  display: flex;
+  margin: 0;
+  padding: 0;
+}
+
+#new-dialog button {
+  width: 100px;
+}
+
+#list {
+  position: relative;
+  margin: 5px;
+  width: 260px;
+  align-self: center;
+}
+
+#list-button {
+  margin: 0;
+  width: 100%;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  padding: 4px 8px;
+  font-size: 16px;
+  background: white;
+  border: 1px solid #767676;
+  border-radius: 2px;
+  cursor: pointer;
+}
+
+#list-button-name {
+  flex: auto;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#list-chevron {
+  flex: none;
+  color: #555555;
+}
+
+#list-popup {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 10;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+  max-height: 320px;
+  overflow-y: auto;
+  background: white;
+  border: 1px solid #767676;
+  border-radius: 2px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.list-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  font-size: 16px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.list-row > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.list-row:hover {
+  background: #e8f0fe;
+}
+
+.list-row[aria-selected="true"] {
+  background: #d0e2fd;
+}
+
+.kind-icon {
+  flex: none;
+  width: 19px;
+  height: 14px;
+}
+
+.kind-icon text {
+  font-family: monospace;
+  font-size: 12px;
+}

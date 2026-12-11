@@ -10,6 +10,10 @@ curl https://rustwasm.github.io/wasm-pack/installer/init.sh -sSf | sh
 
 ## Notes
 
+- Stockage : collection `programs`, un document `{ _id, name, kind, content }` par programme.
+  - `kind = blocks` : `content` est un workspace Blockly (objet).
+  - `kind = code` : `content` est le source du programme (chaine).
+
 - Interpreter :
   - Interpreter : https://github.com/hashemi/cloxpp
 

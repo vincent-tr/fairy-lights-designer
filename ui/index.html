@@ -12,7 +12,14 @@
 
       <div id="left">
         <div id="management">
-          <select id="list" type="select"></select>
+          <div id="list">
+            <button id="list-button" type="button" aria-haspopup="listbox" aria-expanded="false">
+              <span id="list-button-icon"></span>
+              <span id="list-button-name"></span>
+              <span id="list-chevron">&#9662;</span>
+            </button>
+            <ul id="list-popup" role="listbox" hidden></ul>
+          </div>
 
           <div id="buttons">
             <button id="new">
@@ -65,6 +72,21 @@
 
       <div id="blockly"></div>
 
+      <div id="code">
+        <textarea id="code-source" spellcheck="false"></textarea>
+      </div>
+
     </div>
+
+    <dialog id="new-dialog">
+      <form method="dialog">
+        <p>New program</p>
+        <menu>
+          <button value="blocks">Blocks</button>
+          <button value="code">Code</button>
+          <button value="">Cancel</button>
+        </menu>
+      </form>
+    </dialog>
   </body>
 </html>
