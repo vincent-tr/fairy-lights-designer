@@ -1,8 +1,10 @@
-mod ast;
+pub(crate) mod ast;
 mod code_gen;
 mod loop_manager;
 mod transformers;
 mod variables;
+
+use std::mem::size_of;
 
 use code_gen::{CodeGen, Updateable};
 use log::info;
@@ -16,9 +18,25 @@ use ast::Program;
 
 const STACK_SIZE: u32 = 100;
 
-pub fn compile(input: &str) -> Result<String> {
-    let mut program: Program = serde_json::from_str(input)?;
+/// Characters an ESPHome text entity holds, which is how a program reaches the
+/// lights. See max_length in the fairy_lights component's text.py.
+const TEXT_LIMIT: usize = 4096;
 
+/// Base64 without padding writes four characters for every three bytes.
+const BYTE_LIMIT: usize = TEXT_LIMIT / 4 * 3;
+
+/// Magic, CRC, stack size and locals size, one u32 each, ahead of the steps.
+const HEADER_BYTES: usize = 4 * size_of::<u32>();
+
+/// Steps a program may have. Only the message uses it; the check itself
+/// measures the compiled text.
+const MAX_OPCODES: usize = (BYTE_LIMIT - HEADER_BYTES) / size_of::<OpCode>();
+
+pub fn compile(input: &str) -> Result<String> {
+    compile_program(serde_json::from_str(input)?)
+}
+
+pub fn compile_program(mut program: Program) -> Result<String> {
     info!("Got input program:\n{}", program);
 
     transformers::transform(&mut program)?;
@@ -33,7 +51,20 @@ pub fn compile(input: &str) -> Result<String> {
 
     info!("Compiled into executable:\n{}", exec);
 
-    return Ok(exec.to_text());
+    let text = exec.to_text();
+
+    // Over this the device logs that the value is too long, drops it and keeps
+    // running the previous program, which looks like nothing happening.
+    if text.len() > TEXT_LIMIT {
+        anyhow::bail!(
+            "This program is too big for the lights: {} steps, and {} is the most that fit. \
+             Make it shorter, or put the repeated part in a loop.",
+            exec.code().len(),
+            MAX_OPCODES
+        );
+    }
+
+    Ok(text)
 }
 
 struct Compiler {

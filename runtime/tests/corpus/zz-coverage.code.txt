@@ -1,0 +1,23 @@
+power = 2 ** 3
+scaled = power * 4
+half = scaled / 2
+parity = half % 3
+last = len() - 1
+bounded = constrain(power, 1, 10)
+picked = rand(0, last)
+tick = 0
+repeat 3:
+    if parity == 0:
+        continue
+    elif parity != 1:
+        break
+    elif not bounded < 3:
+        set(picked, red(0), green(1), blue(last))
+    else:
+        sleep(10)
+until tick > 20 or tick >= 99:
+    tick = tick + 1
+    if tick <= 5:
+        set(0, 1, 2, 3)
+while False:
+    sleep(1)

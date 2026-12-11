@@ -251,7 +251,7 @@ pub struct Repeat {
 
 impl AstDisplay for Repeat {
     fn display(&self, writer: &mut AstDisplayWriter) {
-        writer.write("Until(times=");
+        writer.write("Repeat(times=");
         self.times.display(writer);
         writer.writeln(")");
 
@@ -311,7 +311,9 @@ pub struct For {
 
 impl AstDisplay for For {
     fn display(&self, writer: &mut AstDisplayWriter) {
-        writer.write("For(from=");
+        writer.write("For(variable=");
+        writer.write(&self.variable);
+        writer.write(", from=");
         self.from.display(writer);
         writer.write(", to=");
         self.to.display(writer);
@@ -595,7 +597,8 @@ impl AstDisplayWriter {
         self.current_line.clear();
     }
 
-    fn finish(self) -> String {
+    fn finish(mut self) -> String {
+        self.finish_line();
         self.lines.join("\n")
     }
 }

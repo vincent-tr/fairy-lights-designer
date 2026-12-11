@@ -153,6 +153,8 @@ function setupCode() {
     const name = document.getElementById('name').value;
     const content = source.value;
 
+    showDiagnostic(content);
+
     clearTimeout(timer);
     timer = setTimeout(() => save(id, kind, name, content), 1000);
   });
@@ -166,30 +168,64 @@ function checkSingleTopBlock() {
 }
 
 function run() {
-  if (currentKind !== KIND_BLOCKS) {
+  setError(null);
+
+  let bytecode;
+  try {
+    bytecode = currentKind === KIND_CODE ? compileSource() : compileBlocks();
+  } catch (error) {
+    reportFailure(error);
     return;
   }
 
-  Blockly.Variables.allUsedVarModels(workspace).forEach(variable => {
-    console.log("variable: ", variable.getId(), variable.name);
-  });
+  document.getElementById('bytecode').value = bytecode;
 
+  wasm.execute(bytecode);
+}
+
+function compileBlocks() {
   checkSingleTopBlock();
 
   const variables = Blockly.Variables.allUsedVarModels(workspace).map(variable => variable.name);
   const body = JSON.parse(generator.workspaceToCode(workspace));
-  const ast = { variables, body };
 
-  console.log('AST', ast);
+  return wasm.compile(JSON.stringify({ variables, body }));
+}
 
-  const bytecode = wasm.compile(JSON.stringify(ast));
+function compileSource() {
+  return wasm.compile_source(document.getElementById('code-source').value);
+}
 
-  const textbox = document.getElementById('bytecode');
-  textbox.value = bytecode;
+// A problem in the text has a place to point at. Everything else, a program
+// too big for the lights included, is said plainly in the same box.
+function reportFailure(error) {
+  if (currentKind === KIND_CODE && showDiagnostic(document.getElementById('code-source').value)) {
+    return;
+  }
 
-  console.log('Bytecode', bytecode);
+  setError(String(error.message || error));
+}
 
-  wasm.execute(bytecode);
+// Underlines nothing yet; the editor that can is a later phase.
+function showDiagnostic(source) {
+  const reported = wasm.diagnose_source(source);
+
+  if (!reported) {
+    setError(null);
+    return false;
+  }
+
+  const { line, column, message, hint } = JSON.parse(reported);
+  setError(`line ${line}, column ${column}: ${message}` + (hint ? `\ntry: ${hint}` : ''));
+
+  return true;
+}
+
+function setError(text) {
+  const box = document.getElementById('error');
+
+  box.textContent = text || '';
+  box.hidden = !text;
 }
 
 function setupManagement() {
@@ -402,6 +438,7 @@ async function setCurrent(id) {
   if (item.kind === KIND_CODE) {
     const source = document.getElementById('code-source');
     source.value = typeof item.content === 'string' ? item.content : '';
+    showDiagnostic(source.value);
     return;
   }
 
@@ -417,11 +454,10 @@ async function setCurrent(id) {
 function showEditor(kind) {
   const isCode = kind === KIND_CODE;
 
+  setError(null);
+
   document.getElementById('blockly').style.display = isCode ? 'none' : '';
   document.getElementById('code').style.display = isCode ? 'flex' : 'none';
-
-  // The parser lands in a later step, so a code program has nothing to run yet.
-  document.getElementById('run').disabled = isCode;
 
   // Both act on the block workspace, so they are meaningless on a code program.
   document.getElementById('show-code').disabled = isCode;

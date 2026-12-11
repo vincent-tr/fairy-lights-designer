@@ -1,7 +1,12 @@
-mod render;
-mod fps_printer;
 mod compiler;
+mod fps_printer;
+mod lang;
+mod render;
 mod vm;
+
+pub use compiler::ast::Program;
+pub use compiler::{compile as compile_ast, compile_program};
+pub use lang::{parse, Diagnostic};
 
 use std::sync::{LazyLock, Mutex, MutexGuard};
 
@@ -66,6 +71,24 @@ pub fn init() {
 #[wasm_bindgen]
 pub fn compile(input: &str) -> Result<String, JsError> {
     compiler::compile(input).map_err(|e| JsError::from(&*e))
+}
+
+/// Compiles a program written in the textual language.
+#[wasm_bindgen]
+pub fn compile_source(source: &str) -> Result<String, JsError> {
+    let program = lang::parse(source).map_err(|diagnostic| JsError::new(&diagnostic.to_string()))?;
+
+    compiler::compile_program(program).map_err(|e| JsError::from(&*e))
+}
+
+/// The first problem in the source as JSON, or nothing when it reads cleanly.
+/// The editor uses this to underline without trying to compile.
+#[wasm_bindgen]
+pub fn diagnose_source(source: &str) -> Option<String> {
+    match lang::parse(source) {
+        Ok(_) => None,
+        Err(diagnostic) => serde_json::to_string(&diagnostic).ok(),
+    }
 }
 
 #[wasm_bindgen]

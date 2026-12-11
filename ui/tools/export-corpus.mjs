@@ -14,6 +14,7 @@ import * as Blockly from 'blockly';
 import blocks from '../blocks.js';
 import { generator } from '../generator.js';
 import { codeGenerator } from '../code-generator.js';
+import coverage from './coverage-program.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const DEFAULT_OUT = resolve(HERE, '../../runtime/tests/corpus');
@@ -27,7 +28,12 @@ if (!source) {
 
 const out = outArg ? resolve(outArg) : DEFAULT_OUT;
 
-const programs = source.startsWith('http') ? await fromApi(source) : await fromFile(source);
+// The coverage program rides along with every export: it is the only fixture
+// that reaches the constructs her own programs never use.
+const programs = [
+  ...coverage,
+  ...(source.startsWith('http') ? await fromApi(source) : await fromFile(source)),
+];
 
 Blockly.Blocks['math_change'] = null;
 Blockly.defineBlocksWithJsonArray(blocks);

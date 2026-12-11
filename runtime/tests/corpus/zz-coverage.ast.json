@@ -1,0 +1,346 @@
+{
+  "variables": [
+    "power",
+    "scaled",
+    "half",
+    "parity",
+    "last",
+    "bounded",
+    "picked",
+    "tick"
+  ],
+  "body": {
+    "type": "sequence",
+    "items": [
+      {
+        "type": "set-variable",
+        "variable": "power",
+        "value": {
+          "type": "arithmetic",
+          "op": "pow",
+          "op1": {
+            "type": "literal",
+            "value": 2
+          },
+          "op2": {
+            "type": "literal",
+            "value": 3
+          }
+        }
+      },
+      {
+        "type": "set-variable",
+        "variable": "scaled",
+        "value": {
+          "type": "arithmetic",
+          "op": "mul",
+          "op1": {
+            "type": "get-variable",
+            "variable": "power"
+          },
+          "op2": {
+            "type": "literal",
+            "value": 4
+          }
+        }
+      },
+      {
+        "type": "set-variable",
+        "variable": "half",
+        "value": {
+          "type": "arithmetic",
+          "op": "div",
+          "op1": {
+            "type": "get-variable",
+            "variable": "scaled"
+          },
+          "op2": {
+            "type": "literal",
+            "value": 2
+          }
+        }
+      },
+      {
+        "type": "set-variable",
+        "variable": "parity",
+        "value": {
+          "type": "arithmetic",
+          "op": "mod",
+          "op1": {
+            "type": "get-variable",
+            "variable": "half"
+          },
+          "op2": {
+            "type": "literal",
+            "value": 3
+          }
+        }
+      },
+      {
+        "type": "set-variable",
+        "variable": "last",
+        "value": {
+          "type": "arithmetic",
+          "op": "sub",
+          "op1": {
+            "type": "len"
+          },
+          "op2": {
+            "type": "literal",
+            "value": 1
+          }
+        }
+      },
+      {
+        "type": "set-variable",
+        "variable": "bounded",
+        "value": {
+          "type": "between",
+          "value": {
+            "type": "get-variable",
+            "variable": "power"
+          },
+          "low": {
+            "type": "literal",
+            "value": 1
+          },
+          "high": {
+            "type": "literal",
+            "value": 10
+          }
+        }
+      },
+      {
+        "type": "set-variable",
+        "variable": "picked",
+        "value": {
+          "type": "rand",
+          "min": {
+            "type": "literal",
+            "value": 0
+          },
+          "max": {
+            "type": "get-variable",
+            "variable": "last"
+          }
+        }
+      },
+      {
+        "type": "set-variable",
+        "variable": "tick",
+        "value": {
+          "type": "literal",
+          "value": 0
+        }
+      },
+      {
+        "type": "repeat",
+        "times": {
+          "type": "literal",
+          "value": 3
+        },
+        "body": {
+          "type": "if",
+          "branches": [
+            {
+              "condition": {
+                "type": "compare",
+                "op": "eq",
+                "op1": {
+                  "type": "get-variable",
+                  "variable": "parity"
+                },
+                "op2": {
+                  "type": "literal",
+                  "value": 0
+                }
+              },
+              "body": {
+                "type": "continue"
+              }
+            },
+            {
+              "condition": {
+                "type": "compare",
+                "op": "neq",
+                "op1": {
+                  "type": "get-variable",
+                  "variable": "parity"
+                },
+                "op2": {
+                  "type": "literal",
+                  "value": 1
+                }
+              },
+              "body": {
+                "type": "break"
+              }
+            },
+            {
+              "condition": {
+                "type": "not",
+                "value": {
+                  "type": "compare",
+                  "op": "lt",
+                  "op1": {
+                    "type": "get-variable",
+                    "variable": "bounded"
+                  },
+                  "op2": {
+                    "type": "literal",
+                    "value": 3
+                  }
+                }
+              },
+              "body": {
+                "type": "set",
+                "index": {
+                  "type": "get-variable",
+                  "variable": "picked"
+                },
+                "red": {
+                  "type": "get",
+                  "index": {
+                    "type": "literal",
+                    "value": 0
+                  },
+                  "color": "red"
+                },
+                "green": {
+                  "type": "get",
+                  "index": {
+                    "type": "literal",
+                    "value": 1
+                  },
+                  "color": "green"
+                },
+                "blue": {
+                  "type": "get",
+                  "index": {
+                    "type": "get-variable",
+                    "variable": "last"
+                  },
+                  "color": "blue"
+                }
+              }
+            },
+            {
+              "condition": null,
+              "body": {
+                "type": "sleep",
+                "delay": {
+                  "type": "literal",
+                  "value": 10
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "type": "until",
+        "condition": {
+          "type": "logic",
+          "op": "or",
+          "op1": {
+            "type": "compare",
+            "op": "gt",
+            "op1": {
+              "type": "get-variable",
+              "variable": "tick"
+            },
+            "op2": {
+              "type": "literal",
+              "value": 20
+            }
+          },
+          "op2": {
+            "type": "compare",
+            "op": "gte",
+            "op1": {
+              "type": "get-variable",
+              "variable": "tick"
+            },
+            "op2": {
+              "type": "literal",
+              "value": 99
+            }
+          }
+        },
+        "body": {
+          "type": "sequence",
+          "items": [
+            {
+              "type": "set-variable",
+              "variable": "tick",
+              "value": {
+                "type": "arithmetic",
+                "op": "add",
+                "op1": {
+                  "type": "get-variable",
+                  "variable": "tick"
+                },
+                "op2": {
+                  "type": "literal",
+                  "value": 1
+                }
+              }
+            },
+            {
+              "type": "if",
+              "branches": [
+                {
+                  "condition": {
+                    "type": "compare",
+                    "op": "lte",
+                    "op1": {
+                      "type": "get-variable",
+                      "variable": "tick"
+                    },
+                    "op2": {
+                      "type": "literal",
+                      "value": 5
+                    }
+                  },
+                  "body": {
+                    "type": "set",
+                    "index": {
+                      "type": "literal",
+                      "value": 0
+                    },
+                    "red": {
+                      "type": "literal",
+                      "value": 1
+                    },
+                    "green": {
+                      "type": "literal",
+                      "value": 2
+                    },
+                    "blue": {
+                      "type": "literal",
+                      "value": 3
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "type": "while",
+        "condition": {
+          "type": "literal-boolean",
+          "value": false
+        },
+        "body": {
+          "type": "sleep",
+          "delay": {
+            "type": "literal",
+            "value": 1
+          }
+        }
+      }
+    ]
+  }
+}

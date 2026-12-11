@@ -5,6 +5,9 @@ use anyhow::Result;
 
 const MAGIC: u32 = 0x00BABE00;
 
+/// An opcode is one word: the tag in the low byte, the argument above it.
+const ARGUMENT_MASK: u32 = 0x00FF_FFFF;
+
 pub struct Executable {
     stack_size: u32,
     locals_size: u32,
@@ -169,7 +172,22 @@ impl OpCode {
     }
 
     pub fn to_raw(&self) -> u32 {
-        unsafe { std::mem::transmute(*self) }
+        // Variants narrower than the widest one leave padding bytes inside the
+        // value. Transmuting the whole word would copy that padding, which is
+        // uninitialised, so the argument is written out explicitly: the same
+        // program then always compiles to the same bytes.
+        let tag = unsafe { *(self as *const Self as *const u8) };
+
+        let argument = match self {
+            OpCode::PushConstant { value } => Into::<i32>::into(*value) as u32 & ARGUMENT_MASK,
+            OpCode::Jump { relative_offset } | OpCode::JumpIf { relative_offset } => {
+                Into::<i32>::into(*relative_offset) as u32 & ARGUMENT_MASK
+            }
+            OpCode::PushVariable { index } | OpCode::PopVariable { index } => u32::from(*index),
+            _ => 0,
+        };
+
+        u32::from(tag) | (argument << 8)
     }
 }
 
@@ -202,6 +220,63 @@ impl fmt::Display for OpCode {
             OpCode::GetBlue => write!(f, "GetBlue"),
             OpCode::Set => write!(f, "Set"),
             OpCode::Sleep => write!(f, "Sleep"),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `to_raw` spells out the word the enum layout would otherwise give, so
+    /// every variant has to survive the trip back through `from_raw`.
+    #[test]
+    fn every_opcode_survives_a_round_trip() {
+        let value = i24::try_from(-123_456).unwrap();
+        let index = 7u8;
+
+        let opcodes = [
+            OpCode::PushConstant { value },
+            OpCode::PushVariable { index },
+            OpCode::PopVariable { index },
+            OpCode::Pop,
+            OpCode::Equal,
+            OpCode::NotEqual,
+            OpCode::Less,
+            OpCode::LessEqual,
+            OpCode::And,
+            OpCode::Or,
+            OpCode::Not,
+            OpCode::Jump { relative_offset: value },
+            OpCode::JumpIf { relative_offset: value },
+            OpCode::Add,
+            OpCode::Sub,
+            OpCode::Mul,
+            OpCode::Div,
+            OpCode::Pow,
+            OpCode::Mod,
+            OpCode::Rand,
+            OpCode::Len,
+            OpCode::GetRed,
+            OpCode::GetGreen,
+            OpCode::GetBlue,
+            OpCode::Set,
+            OpCode::Sleep,
+        ];
+
+        for (expected_tag, op) in opcodes.iter().enumerate() {
+            let raw = op.to_raw();
+
+            assert_eq!(
+                raw & 0xff,
+                expected_tag as u32,
+                "{op} does not carry the tag its position gives it",
+            );
+            assert_eq!(
+                OpCode::from_raw(raw).to_raw(),
+                raw,
+                "{op} does not come back as itself",
+            );
         }
     }
 }
