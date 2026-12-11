@@ -1,11 +1,12 @@
-import * as wasm from '../runtime/pkg/runtime';
+import * as wasm from '../runtime/pkg/runtime.js';
 
 import * as Blockly from 'blockly';
 
-import toolbox from './toolbox';
-import blocks from './blocks';
-import { generator } from './generator';
-import * as api from './api';
+import toolbox from './toolbox.js';
+import blocks from './blocks.js';
+import { generator } from './generator.js';
+import { codeGenerator } from './code-generator.js';
+import * as api from './api.js';
 
 const KIND_BLOCKS = 'blocks';
 const KIND_CODE = 'code';
@@ -95,6 +96,48 @@ function setupBlockly() {
   copyButton.addEventListener('click', () => {
     navigator.clipboard.writeText(textbox.value);
   });
+
+  document.getElementById('show-code').addEventListener('click', onShowCode);
+  document.getElementById('convert-code').addEventListener('click', onConvertToCode);
+}
+
+// The blocks program rendered in the textual language, same program, other form.
+function generateCode() {
+  checkSingleTopBlock();
+
+  return codeGenerator.workspaceToCode(workspace);
+}
+
+function onShowCode() {
+  if (currentKind !== KIND_BLOCKS) {
+    return;
+  }
+
+  const preview = document.getElementById('code-preview');
+
+  try {
+    preview.value = generateCode();
+  } catch (error) {
+    preview.value = String(error.message || error);
+  }
+
+  document.getElementById('code-dialog').showModal();
+}
+
+function onConvertToCode() {
+  if (currentKind !== KIND_BLOCKS) {
+    return;
+  }
+
+  const name = document.getElementById('name').value + ' (code)';
+
+  runAsync(async () => {
+    const content = generateCode();
+
+    const id = await api.create(name, KIND_CODE, content);
+    await refreshList();
+    await setCurrent(id);
+  });
 }
 
 function setupCode() {
@@ -115,6 +158,13 @@ function setupCode() {
   });
 }
 
+function checkSingleTopBlock() {
+  const tops = workspace.getTopBlocks(true);
+  if (tops.length !== 1) {
+    throw new Error('Only one top block allowed');
+  }
+}
+
 function run() {
   if (currentKind !== KIND_BLOCKS) {
     return;
@@ -124,15 +174,7 @@ function run() {
     console.log("variable: ", variable.getId(), variable.name);
   });
 
-  generator.init(workspace);
-  try {
-    const blocks = workspace.getTopBlocks(true);
-    if (blocks.length !== 1) {
-      throw new Error('Only one top block allowed');
-    }
-  } finally {
-    generator.finish();
-  }
+  checkSingleTopBlock();
 
   const variables = Blockly.Variables.allUsedVarModels(workspace).map(variable => variable.name);
   const body = JSON.parse(generator.workspaceToCode(workspace));
@@ -380,6 +422,10 @@ function showEditor(kind) {
 
   // The parser lands in a later step, so a code program has nothing to run yet.
   document.getElementById('run').disabled = isCode;
+
+  // Both act on the block workspace, so they are meaningless on a code program.
+  document.getElementById('show-code').disabled = isCode;
+  document.getElementById('convert-code').disabled = isCode;
 
   if (isCode) {
     workspace.clear();

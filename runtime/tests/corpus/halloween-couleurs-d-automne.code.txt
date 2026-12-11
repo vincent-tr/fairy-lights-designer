@@ -1,0 +1,9 @@
+for i in range(0, 100, 1):
+    set(i, 255, 150, 0)
+while True:
+    for index in range(0, 100, 1):
+        sleep(100)
+        set(index, 255, 0, 0)
+    for index in range(0, 100, 1):
+        sleep(80)
+        set(index, 255, 150, 0)

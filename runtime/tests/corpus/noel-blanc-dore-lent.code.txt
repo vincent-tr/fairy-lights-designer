@@ -1,0 +1,14 @@
+while True:
+    for switch in range(0, 2, 1):
+        even = 1 - switch
+        odd = switch
+        for i in range(0, 100, 1):
+            if i < 50:
+                brightness = i * 5
+            else:
+                brightness = (100 - i) * 5
+            for j in range(0, 50, 1):
+                set(j * 2, brightness, brightness / 2 + even * (brightness / 2), even * brightness)
+            for j in range(0, 50, 1):
+                set(j * 2 + 1, brightness, brightness / 2 + odd * (brightness / 2), odd * brightness)
+            sleep(30)

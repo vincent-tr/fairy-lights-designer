@@ -1,0 +1,22 @@
+while True:
+    for i in range(0, 100, 1):
+        set(i, 150, 0, 255)
+        sleep(50)
+    for i in range(0, 90, 1):
+        set(i, 0, 0, 255)
+        sleep(50)
+    for i in range(0, 80, 1):
+        set(i, 0, 200, 255)
+        sleep(50)
+    for i in range(0, 70, 1):
+        set(i, 0, 255, 0)
+        sleep(50)
+    for i in range(0, 60, 1):
+        set(i, 245, 255, 0)
+        sleep(50)
+    for i in range(0, 50, 1):
+        set(i, 255, 100, 0)
+        sleep(50)
+    for i in range(0, 40, 1):
+        set(i, 255, 0, 0)
+        sleep(50)

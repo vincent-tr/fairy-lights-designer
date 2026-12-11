@@ -1,0 +1,285 @@
+{
+  "variables": [
+    "i",
+    "offset",
+    "index",
+    "delta",
+    "color"
+  ],
+  "body": {
+    "type": "while",
+    "condition": {
+      "type": "literal-boolean",
+      "value": true
+    },
+    "body": {
+      "type": "for",
+      "variable": "i",
+      "from": {
+        "type": "literal",
+        "value": 0
+      },
+      "to": {
+        "type": "literal",
+        "value": 105
+      },
+      "by": {
+        "type": "literal",
+        "value": 1
+      },
+      "body": {
+        "type": "sequence",
+        "items": [
+          {
+            "type": "for",
+            "variable": "offset",
+            "from": {
+              "type": "literal",
+              "value": 0
+            },
+            "to": {
+              "type": "literal",
+              "value": 100
+            },
+            "by": {
+              "type": "literal",
+              "value": 1
+            },
+            "body": {
+              "type": "set",
+              "index": {
+                "type": "get-variable",
+                "variable": "offset"
+              },
+              "red": {
+                "type": "literal",
+                "value": 0
+              },
+              "green": {
+                "type": "literal",
+                "value": 0
+              },
+              "blue": {
+                "type": "literal",
+                "value": 0
+              }
+            }
+          },
+          {
+            "type": "for",
+            "variable": "offset",
+            "from": {
+              "type": "literal",
+              "value": -2
+            },
+            "to": {
+              "type": "literal",
+              "value": 3
+            },
+            "by": {
+              "type": "literal",
+              "value": 1
+            },
+            "body": {
+              "type": "sequence",
+              "items": [
+                {
+                  "type": "set-variable",
+                  "variable": "index",
+                  "value": {
+                    "type": "arithmetic",
+                    "op": "sub",
+                    "op1": {
+                      "type": "arithmetic",
+                      "op": "sub",
+                      "op1": {
+                        "type": "get-variable",
+                        "variable": "i"
+                      },
+                      "op2": {
+                        "type": "get-variable",
+                        "variable": "offset"
+                      }
+                    },
+                    "op2": {
+                      "type": "literal",
+                      "value": 3
+                    }
+                  }
+                },
+                {
+                  "type": "if",
+                  "branches": [
+                    {
+                      "condition": {
+                        "type": "logic",
+                        "op": "and",
+                        "op1": {
+                          "type": "compare",
+                          "op": "gte",
+                          "op1": {
+                            "type": "get-variable",
+                            "variable": "index"
+                          },
+                          "op2": {
+                            "type": "literal",
+                            "value": 0
+                          }
+                        },
+                        "op2": {
+                          "type": "compare",
+                          "op": "lt",
+                          "op1": {
+                            "type": "get-variable",
+                            "variable": "index"
+                          },
+                          "op2": {
+                            "type": "literal",
+                            "value": 100
+                          }
+                        }
+                      },
+                      "body": {
+                        "type": "sequence",
+                        "items": [
+                          {
+                            "type": "if",
+                            "branches": [
+                              {
+                                "condition": {
+                                  "type": "compare",
+                                  "op": "gte",
+                                  "op1": {
+                                    "type": "get-variable",
+                                    "variable": "offset"
+                                  },
+                                  "op2": {
+                                    "type": "literal",
+                                    "value": 0
+                                  }
+                                },
+                                "body": {
+                                  "type": "set-variable",
+                                  "variable": "delta",
+                                  "value": {
+                                    "type": "arithmetic",
+                                    "op": "sub",
+                                    "op1": {
+                                      "type": "literal",
+                                      "value": 2
+                                    },
+                                    "op2": {
+                                      "type": "get-variable",
+                                      "variable": "offset"
+                                    }
+                                  }
+                                }
+                              }
+                            ]
+                          },
+                          {
+                            "type": "if",
+                            "branches": [
+                              {
+                                "condition": {
+                                  "type": "compare",
+                                  "op": "lt",
+                                  "op1": {
+                                    "type": "get-variable",
+                                    "variable": "offset"
+                                  },
+                                  "op2": {
+                                    "type": "literal",
+                                    "value": 0
+                                  }
+                                },
+                                "body": {
+                                  "type": "set-variable",
+                                  "variable": "delta",
+                                  "value": {
+                                    "type": "arithmetic",
+                                    "op": "add",
+                                    "op1": {
+                                      "type": "literal",
+                                      "value": 2
+                                    },
+                                    "op2": {
+                                      "type": "get-variable",
+                                      "variable": "offset"
+                                    }
+                                  }
+                                }
+                              }
+                            ]
+                          },
+                          {
+                            "type": "set-variable",
+                            "variable": "color",
+                            "value": {
+                              "type": "arithmetic",
+                              "op": "add",
+                              "op1": {
+                                "type": "arithmetic",
+                                "op": "mul",
+                                "op1": {
+                                  "type": "get-variable",
+                                  "variable": "delta"
+                                },
+                                "op2": {
+                                  "type": "literal",
+                                  "value": 40
+                                }
+                              },
+                              "op2": {
+                                "type": "literal",
+                                "value": 47
+                              }
+                            }
+                          },
+                          {
+                            "type": "set",
+                            "index": {
+                              "type": "get-variable",
+                              "variable": "index"
+                            },
+                            "red": {
+                              "type": "arithmetic",
+                              "op": "mul",
+                              "op1": {
+                                "type": "get-variable",
+                                "variable": "color"
+                              },
+                              "op2": {
+                                "type": "literal",
+                                "value": 2
+                              }
+                            },
+                            "green": {
+                              "type": "get-variable",
+                              "variable": "color"
+                            },
+                            "blue": {
+                              "type": "literal",
+                              "value": 0
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "type": "sleep",
+            "delay": {
+              "type": "literal",
+              "value": 50
+            }
+          }
+        ]
+      }
+    }
+  }
+}

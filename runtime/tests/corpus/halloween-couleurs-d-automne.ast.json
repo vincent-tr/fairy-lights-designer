@@ -1,0 +1,152 @@
+{
+  "variables": [
+    "i",
+    "index"
+  ],
+  "body": {
+    "type": "sequence",
+    "items": [
+      {
+        "type": "for",
+        "variable": "i",
+        "from": {
+          "type": "literal",
+          "value": 0
+        },
+        "to": {
+          "type": "literal",
+          "value": 100
+        },
+        "by": {
+          "type": "literal",
+          "value": 1
+        },
+        "body": {
+          "type": "set",
+          "index": {
+            "type": "get-variable",
+            "variable": "i"
+          },
+          "red": {
+            "type": "literal",
+            "value": 255
+          },
+          "green": {
+            "type": "literal",
+            "value": 150
+          },
+          "blue": {
+            "type": "literal",
+            "value": 0
+          }
+        }
+      },
+      {
+        "type": "while",
+        "condition": {
+          "type": "literal-boolean",
+          "value": true
+        },
+        "body": {
+          "type": "sequence",
+          "items": [
+            {
+              "type": "for",
+              "variable": "index",
+              "from": {
+                "type": "literal",
+                "value": 0
+              },
+              "to": {
+                "type": "literal",
+                "value": 100
+              },
+              "by": {
+                "type": "literal",
+                "value": 1
+              },
+              "body": {
+                "type": "sequence",
+                "items": [
+                  {
+                    "type": "sleep",
+                    "delay": {
+                      "type": "literal",
+                      "value": 100
+                    }
+                  },
+                  {
+                    "type": "set",
+                    "index": {
+                      "type": "get-variable",
+                      "variable": "index"
+                    },
+                    "red": {
+                      "type": "literal",
+                      "value": 255
+                    },
+                    "green": {
+                      "type": "literal",
+                      "value": 0
+                    },
+                    "blue": {
+                      "type": "literal",
+                      "value": 0
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "type": "for",
+              "variable": "index",
+              "from": {
+                "type": "literal",
+                "value": 0
+              },
+              "to": {
+                "type": "literal",
+                "value": 100
+              },
+              "by": {
+                "type": "literal",
+                "value": 1
+              },
+              "body": {
+                "type": "sequence",
+                "items": [
+                  {
+                    "type": "sleep",
+                    "delay": {
+                      "type": "literal",
+                      "value": 80
+                    }
+                  },
+                  {
+                    "type": "set",
+                    "index": {
+                      "type": "get-variable",
+                      "variable": "index"
+                    },
+                    "red": {
+                      "type": "literal",
+                      "value": 255
+                    },
+                    "green": {
+                      "type": "literal",
+                      "value": 150
+                    },
+                    "blue": {
+                      "type": "literal",
+                      "value": 0
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

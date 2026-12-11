@@ -1,0 +1,10 @@
+for i in range(78, 100, 1):
+    set(i, 255, 0, 255)
+for i in range(0, 22, 1):
+    set(i, 255, 0, 255)
+for i in range(38, 46, 1):
+    set(i, 255, 0, 255)
+for i in range(54, 62, 1):
+    set(i, 255, 0, 255)
+while True:
+    sleep(100)

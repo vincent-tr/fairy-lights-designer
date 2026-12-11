@@ -1,0 +1,326 @@
+{
+  "variables": [
+    "switch",
+    "even",
+    "odd",
+    "i",
+    "brightness",
+    "j"
+  ],
+  "body": {
+    "type": "while",
+    "condition": {
+      "type": "literal-boolean",
+      "value": true
+    },
+    "body": {
+      "type": "for",
+      "variable": "switch",
+      "from": {
+        "type": "literal",
+        "value": 0
+      },
+      "to": {
+        "type": "literal",
+        "value": 2
+      },
+      "by": {
+        "type": "literal",
+        "value": 1
+      },
+      "body": {
+        "type": "sequence",
+        "items": [
+          {
+            "type": "set-variable",
+            "variable": "even",
+            "value": {
+              "type": "arithmetic",
+              "op": "sub",
+              "op1": {
+                "type": "literal",
+                "value": 1
+              },
+              "op2": {
+                "type": "get-variable",
+                "variable": "switch"
+              }
+            }
+          },
+          {
+            "type": "set-variable",
+            "variable": "odd",
+            "value": {
+              "type": "get-variable",
+              "variable": "switch"
+            }
+          },
+          {
+            "type": "for",
+            "variable": "i",
+            "from": {
+              "type": "literal",
+              "value": 0
+            },
+            "to": {
+              "type": "literal",
+              "value": 100
+            },
+            "by": {
+              "type": "literal",
+              "value": 1
+            },
+            "body": {
+              "type": "sequence",
+              "items": [
+                {
+                  "type": "if",
+                  "branches": [
+                    {
+                      "condition": {
+                        "type": "compare",
+                        "op": "lt",
+                        "op1": {
+                          "type": "get-variable",
+                          "variable": "i"
+                        },
+                        "op2": {
+                          "type": "literal",
+                          "value": 50
+                        }
+                      },
+                      "body": {
+                        "type": "set-variable",
+                        "variable": "brightness",
+                        "value": {
+                          "type": "arithmetic",
+                          "op": "mul",
+                          "op1": {
+                            "type": "get-variable",
+                            "variable": "i"
+                          },
+                          "op2": {
+                            "type": "literal",
+                            "value": 5
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "condition": null,
+                      "body": {
+                        "type": "set-variable",
+                        "variable": "brightness",
+                        "value": {
+                          "type": "arithmetic",
+                          "op": "mul",
+                          "op1": {
+                            "type": "arithmetic",
+                            "op": "sub",
+                            "op1": {
+                              "type": "literal",
+                              "value": 100
+                            },
+                            "op2": {
+                              "type": "get-variable",
+                              "variable": "i"
+                            }
+                          },
+                          "op2": {
+                            "type": "literal",
+                            "value": 5
+                          }
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "for",
+                  "variable": "j",
+                  "from": {
+                    "type": "literal",
+                    "value": 0
+                  },
+                  "to": {
+                    "type": "literal",
+                    "value": 50
+                  },
+                  "by": {
+                    "type": "literal",
+                    "value": 1
+                  },
+                  "body": {
+                    "type": "set",
+                    "index": {
+                      "type": "arithmetic",
+                      "op": "mul",
+                      "op1": {
+                        "type": "get-variable",
+                        "variable": "j"
+                      },
+                      "op2": {
+                        "type": "literal",
+                        "value": 2
+                      }
+                    },
+                    "red": {
+                      "type": "get-variable",
+                      "variable": "brightness"
+                    },
+                    "green": {
+                      "type": "arithmetic",
+                      "op": "add",
+                      "op1": {
+                        "type": "arithmetic",
+                        "op": "div",
+                        "op1": {
+                          "type": "get-variable",
+                          "variable": "brightness"
+                        },
+                        "op2": {
+                          "type": "literal",
+                          "value": 2
+                        }
+                      },
+                      "op2": {
+                        "type": "arithmetic",
+                        "op": "mul",
+                        "op1": {
+                          "type": "get-variable",
+                          "variable": "even"
+                        },
+                        "op2": {
+                          "type": "arithmetic",
+                          "op": "div",
+                          "op1": {
+                            "type": "get-variable",
+                            "variable": "brightness"
+                          },
+                          "op2": {
+                            "type": "literal",
+                            "value": 2
+                          }
+                        }
+                      }
+                    },
+                    "blue": {
+                      "type": "arithmetic",
+                      "op": "mul",
+                      "op1": {
+                        "type": "get-variable",
+                        "variable": "even"
+                      },
+                      "op2": {
+                        "type": "get-variable",
+                        "variable": "brightness"
+                      }
+                    }
+                  }
+                },
+                {
+                  "type": "for",
+                  "variable": "j",
+                  "from": {
+                    "type": "literal",
+                    "value": 0
+                  },
+                  "to": {
+                    "type": "literal",
+                    "value": 50
+                  },
+                  "by": {
+                    "type": "literal",
+                    "value": 1
+                  },
+                  "body": {
+                    "type": "set",
+                    "index": {
+                      "type": "arithmetic",
+                      "op": "add",
+                      "op1": {
+                        "type": "arithmetic",
+                        "op": "mul",
+                        "op1": {
+                          "type": "get-variable",
+                          "variable": "j"
+                        },
+                        "op2": {
+                          "type": "literal",
+                          "value": 2
+                        }
+                      },
+                      "op2": {
+                        "type": "literal",
+                        "value": 1
+                      }
+                    },
+                    "red": {
+                      "type": "get-variable",
+                      "variable": "brightness"
+                    },
+                    "green": {
+                      "type": "arithmetic",
+                      "op": "add",
+                      "op1": {
+                        "type": "arithmetic",
+                        "op": "div",
+                        "op1": {
+                          "type": "get-variable",
+                          "variable": "brightness"
+                        },
+                        "op2": {
+                          "type": "literal",
+                          "value": 2
+                        }
+                      },
+                      "op2": {
+                        "type": "arithmetic",
+                        "op": "mul",
+                        "op1": {
+                          "type": "get-variable",
+                          "variable": "odd"
+                        },
+                        "op2": {
+                          "type": "arithmetic",
+                          "op": "div",
+                          "op1": {
+                            "type": "get-variable",
+                            "variable": "brightness"
+                          },
+                          "op2": {
+                            "type": "literal",
+                            "value": 2
+                          }
+                        }
+                      }
+                    },
+                    "blue": {
+                      "type": "arithmetic",
+                      "op": "mul",
+                      "op1": {
+                        "type": "get-variable",
+                        "variable": "odd"
+                      },
+                      "op2": {
+                        "type": "get-variable",
+                        "variable": "brightness"
+                      }
+                    }
+                  }
+                },
+                {
+                  "type": "sleep",
+                  "delay": {
+                    "type": "literal",
+                    "value": 30
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  }
+}

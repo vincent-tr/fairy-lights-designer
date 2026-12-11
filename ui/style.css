@@ -216,3 +216,18 @@ hr {
   font-family: monospace;
   font-size: 12px;
 }
+
+#code-dialog textarea {
+  width: 70ch;
+  height: 60vh;
+  font-family: monospace;
+  font-size: 15px;
+  resize: none;
+}
+
+#code-dialog menu {
+  display: flex;
+  justify-content: flex-end;
+  margin: 8px 0 0;
+  padding: 0;
+}
