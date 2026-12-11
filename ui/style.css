@@ -128,9 +128,16 @@ hr {
 #code-source {
   flex: auto;
   margin: 5px;
-  font-family: monospace;
-  font-size: 15px;
-  resize: none;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid #bbb;
+  border-radius: 4px;
+  background: #fff;
+}
+
+.cm-hint {
+  margin-top: 4px;
+  font-style: italic;
 }
 
 #new-dialog menu {

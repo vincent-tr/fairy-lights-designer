@@ -6,6 +6,7 @@ import toolbox from './toolbox.js';
 import blocks from './blocks.js';
 import { generator } from './generator.js';
 import { codeGenerator } from './code-generator.js';
+import { createCodeEditor } from './code-editor.js';
 import * as api from './api.js';
 
 const KIND_BLOCKS = 'blocks';
@@ -29,6 +30,7 @@ const ICONS = {
 };
 
 let blocklyLoading = false;
+let codeEditor = null;
 let workspace = null;
 let currentId = null;
 let currentKind = KIND_BLOCKS;
@@ -141,22 +143,29 @@ function onConvertToCode() {
 }
 
 function setupCode() {
-  const source = document.getElementById('code-source');
   let timer = null;
 
-  // Saved a second after she stops typing, so a lost tab costs at most that.
-  // The target is captured now: switching program before it fires must not
-  // write this text into the program she just opened.
-  source.addEventListener('input', () => {
-    const id = currentId;
-    const kind = currentKind;
-    const name = document.getElementById('name').value;
-    const content = source.value;
+  codeEditor = createCodeEditor({
+    parent: document.getElementById('code-source'),
 
-    showDiagnostic(content);
+    // The editor underlines what this returns, so it reads the parser direct.
+    diagnose: source => {
+      const reported = wasm.diagnose_source(source);
 
-    clearTimeout(timer);
-    timer = setTimeout(() => save(id, kind, name, content), 1000);
+      return reported ? JSON.parse(reported) : null;
+    },
+
+    // Saved a second after she stops typing, so a lost tab costs at most that.
+    // The target is captured now: switching program before it fires must not
+    // write this text into the program she just opened.
+    onChange: content => {
+      const id = currentId;
+      const kind = currentKind;
+      const name = document.getElementById('name').value;
+
+      clearTimeout(timer);
+      timer = setTimeout(() => save(id, kind, name, content), 1000);
+    },
   });
 }
 
@@ -193,13 +202,13 @@ function compileBlocks() {
 }
 
 function compileSource() {
-  return wasm.compile_source(document.getElementById('code-source').value);
+  return wasm.compile_source(codeEditor.getValue());
 }
 
 // A problem in the text has a place to point at. Everything else, a program
 // too big for the lights included, is said plainly in the same box.
 function reportFailure(error) {
-  if (currentKind === KIND_CODE && showDiagnostic(document.getElementById('code-source').value)) {
+  if (currentKind === KIND_CODE && showDiagnostic(codeEditor.getValue())) {
     return;
   }
 
@@ -412,7 +421,7 @@ function onDuplicate() {
 
 function readEditor(kind) {
   if (kind === KIND_CODE) {
-    return document.getElementById('code-source').value;
+    return codeEditor.getValue();
   }
 
   return Blockly.serialization.workspaces.save(workspace);
@@ -436,9 +445,8 @@ async function setCurrent(id) {
   showEditor(item.kind);
 
   if (item.kind === KIND_CODE) {
-    const source = document.getElementById('code-source');
-    source.value = typeof item.content === 'string' ? item.content : '';
-    showDiagnostic(source.value);
+    codeEditor.setValue(typeof item.content === 'string' ? item.content : '');
+    codeEditor.refresh();
     return;
   }
 
