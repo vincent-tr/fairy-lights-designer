@@ -467,9 +467,9 @@ function showEditor(kind) {
   document.getElementById('blockly').style.display = isCode ? 'none' : '';
   document.getElementById('code').style.display = isCode ? 'flex' : 'none';
 
-  // Both act on the block workspace, so they are meaningless on a code program.
-  document.getElementById('show-code').disabled = isCode;
-  document.getElementById('convert-code').disabled = isCode;
+  // Both act on the block workspace, so a code program does not show them.
+  document.getElementById('show-code').hidden = isCode;
+  document.getElementById('convert-code').hidden = isCode;
 
   if (isCode) {
     workspace.clear();

@@ -68,6 +68,11 @@ button {
   flex-direction: column;
 }
 
+/* The flex above would otherwise win over the hidden attribute. */
+button[hidden] {
+  display: none;
+}
+
 button > svg {
   width: 2em;
   height: 2em;
