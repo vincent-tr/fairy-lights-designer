@@ -33,8 +33,7 @@ const STEPS_PER_LINE: usize = 10_000;
 
 struct StepMode {
     lines: Vec<(usize, u32)>,
-    variables: Vec<String>,
-    assignments: Vec<(u32, String)>,
+    variables: Vec<compiler::Variable>,
     /// What the variables held before the last instruction. A program that
     /// ends takes its machine with it, and the last thing she looked at is
     /// the one thing worth keeping.
@@ -155,7 +154,6 @@ pub fn start_stepping(source: &str) -> Result<(), JsError> {
     *get_step_mode() = Some(StepMode {
         lines: stepping.lines,
         variables: stepping.variables,
-        assignments: stepping.assignments,
         held: get_vm().locals(),
     });
 
@@ -238,42 +236,15 @@ pub fn locals() -> String {
     let named: Vec<_> = mode
         .variables
         .iter()
-        .enumerate()
-        .filter(|(_, name)| !name.starts_with("$$"))
-        .map(|(index, name)| {
-            serde_json::json!({ "name": name, "value": values.get(index).copied().unwrap_or(0) })
+        .map(|variable| {
+            serde_json::json!({
+                "name": variable.name,
+                "value": values.get(variable.slot).copied().unwrap_or(0),
+            })
         })
         .collect();
 
     serde_json::to_string(&named).unwrap_or_else(|_| "[]".into())
-}
-
-/// For each line that sets a variable, the variable and what it holds now.
-#[wasm_bindgen]
-pub fn line_values() -> String {
-    let mode = get_step_mode();
-
-    let Some(mode) = mode.as_ref() else {
-        return "[]".into();
-    };
-
-    let values = mode.values();
-
-    let hints: Vec<_> = mode
-        .assignments
-        .iter()
-        .filter_map(|(line, name)| {
-            let index = mode.variables.iter().position(|known| known == name)?;
-
-            Some(serde_json::json!({
-                "line": line,
-                "name": name,
-                "value": values.get(index).copied().unwrap_or(0),
-            }))
-        })
-        .collect();
-
-    serde_json::to_string(&hints).unwrap_or_else(|_| "[]".into())
 }
 
 #[wasm_bindgen]

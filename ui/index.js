@@ -35,6 +35,7 @@ let codeEditor = null;
 let workspace = null;
 let mirror = null;
 let playing = null;
+let lastValues = new Map();
 let currentId = null;
 let currentKind = KIND_BLOCKS;
 let items = [];
@@ -278,6 +279,8 @@ function beginStepping() {
     return false;
   }
 
+  lastValues = new Map();
+
   document.getElementById('step-stop').disabled = false;
   document.getElementById('step-variables').hidden = false;
 
@@ -325,7 +328,7 @@ function showStep(line) {
 
   document.getElementById('step-state').textContent = `line ${line}`;
 
-  codeEditor.showStep({ line, values: JSON.parse(wasm.line_values()) });
+  codeEditor.showStep(line);
   showVariables();
 }
 
@@ -343,9 +346,15 @@ function showVariables() {
     label.textContent = name;
     held.textContent = String(value);
 
+    if (lastValues.size && held.textContent !== lastValues.get(name)) {
+      row.className = 'changed';
+    }
+
     row.append(label, held);
     box.append(row);
   }
+
+  lastValues = new Map(locals.map(({ name, value }) => [name, String(value)]));
 }
 
 function checkSingleTopBlock() {

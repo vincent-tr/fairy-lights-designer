@@ -85,7 +85,7 @@ impl<'a> Inliner<'a> {
             let mut argument = argument.clone();
             self.transform_inplace(&mut argument)?;
 
-            let slot = self.allocate();
+            let slot = self.allocate_named(&call.name, parameter);
             names.insert(parameter.clone(), slot.clone());
 
             items.push(Box::new(set_variable(slot, argument)));
@@ -99,7 +99,7 @@ impl<'a> Inliner<'a> {
                 continue;
             }
 
-            let slot = self.allocate();
+            let slot = self.allocate_named(&call.name, &local);
             names.insert(local, slot.clone());
 
             items.push(Box::new(set_variable(
@@ -130,6 +130,12 @@ impl<'a> Inliner<'a> {
 
     fn allocate(&self) -> String {
         self.variable_allocator.borrow_mut().new_variable()
+    }
+
+    fn allocate_named(&self, function: &str, name: &str) -> String {
+        self.variable_allocator
+            .borrow_mut()
+            .new_named_variable(&format!("{function}.{name}"))
     }
 }
 

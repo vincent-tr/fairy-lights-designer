@@ -87,13 +87,6 @@ impl VM {
         }
     }
 
-    pub fn sleeping(&self) -> bool {
-        match &self.state {
-            State::Running(state) => state.machine.sleeping(),
-            State::Stopped => false,
-        }
-    }
-
     /// Cuts a sleep short, which is what stepping does instead of waiting.
     pub fn wake(&mut self) {
         if let State::Running(state) = &mut self.state {
@@ -126,13 +119,6 @@ enum State {
 impl State {
     pub fn new() -> Self {
         State::Stopped
-    }
-
-    pub fn running(&self) -> bool {
-        match self {
-            State::Running(_) => true,
-            State::Stopped => false,
-        }
     }
 
     pub fn start(&mut self, machine: Machine) {

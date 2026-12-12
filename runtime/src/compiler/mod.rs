@@ -5,6 +5,7 @@ mod return_manager;
 mod transformers;
 mod variables;
 
+use std::collections::HashMap;
 use std::mem::size_of;
 
 use code_gen::{CodeGen, Updateable};
@@ -43,12 +44,29 @@ pub struct Stepping {
     /// blocks program, which has no lines to point at.
     pub lines: Vec<(usize, u32)>,
 
-    /// The variables in slot order, the compiler's own temporaries included.
-    pub variables: Vec<String>,
+    /// The variables worth showing, in the order the program names them.
+    pub variables: Vec<Variable>,
+}
 
-    /// The variable each line sets, for showing its value at the end of that
-    /// line. A line that sets nothing is not in here.
-    pub assignments: Vec<(u32, String)>,
+/// A variable the stepper shows, and the slot to read it from.
+pub struct Variable {
+    pub name: String,
+    pub slot: usize,
+}
+
+/// The name to show for a slot, or nothing for a slot the program never
+/// named. A function's own slots are written '$$function.name#7', where the
+/// number only keeps two calls of the same function apart.
+fn shown_name(slot: &str) -> Option<String> {
+    let Some(rest) = slot.strip_prefix("$$") else {
+        return Some(slot.to_string());
+    };
+
+    if rest.starts_with("var_") {
+        return None;
+    }
+
+    Some(rest.split('#').next().unwrap_or(rest).to_string())
 }
 
 pub fn compile(input: &str) -> Result<String> {
@@ -72,8 +90,7 @@ pub fn compile_for_stepping(mut program: Program) -> Result<Stepping> {
     compiler.node(&program.body)?;
 
     let lines = compiler.lines.clone();
-    let assignments = compiler.assignments.clone();
-    let variables = compiler.variables.names().to_vec();
+    let variables = named_variables(compiler.variables.names());
     let exec = compiler.generate()?;
 
     info!("Compiled into executable:\n{}", exec);
@@ -95,8 +112,28 @@ pub fn compile_for_stepping(mut program: Program) -> Result<Stepping> {
         text,
         lines,
         variables,
-        assignments,
     })
+}
+
+/// Two calls of one function hold their own copies of its names, so the
+/// second is numbered rather than hidden: the one that moves is the one
+/// the program is inside.
+fn named_variables(slots: &[String]) -> Vec<Variable> {
+    let mut seen: HashMap<String, usize> = HashMap::new();
+    let mut variables = Vec::new();
+
+    for (slot, name) in slots.iter().enumerate().filter_map(|(slot, name)| {
+        shown_name(name).map(|name| (slot, name))
+    }) {
+        let count = seen.entry(name.clone()).or_insert(0);
+        *count += 1;
+
+        let name = if *count == 1 { name } else { format!("{name} ({count})") };
+
+        variables.push(Variable { name, slot });
+    }
+
+    variables
 }
 
 struct Compiler {
@@ -105,8 +142,6 @@ struct Compiler {
     loop_manager_stack: LoopManagerStack,
     return_manager_stack: ReturnManagerStack,
     lines: Vec<(usize, u32)>,
-    assignments: Vec<(u32, String)>,
-    current_line: u32,
 }
 
 impl Compiler {
@@ -117,8 +152,6 @@ impl Compiler {
             loop_manager_stack: LoopManagerStack::new(),
             return_manager_stack: ReturnManagerStack::new(),
             lines: Vec::new(),
-            assignments: Vec::new(),
-            current_line: 0,
         }
     }
 
@@ -288,8 +321,6 @@ impl Compiler {
     }
 
     fn mark_line(&mut self, line: u32) {
-        self.current_line = line;
-
         let index = self.code.current_index();
 
         if let Some(last) = self.lines.last_mut() {
@@ -381,29 +412,12 @@ impl Compiler {
     }
 
     fn set_variable(&mut self, set_variable: &ast::SetVariable) -> Result<()> {
-        self.note_assignment(&set_variable.variable);
-
         self.node(&set_variable.value)?;
         self.code.emit(OpCode::PopVariable {
             index: self.variables.get_index(&set_variable.variable)?,
         });
 
         Ok(())
-    }
-
-    /// Remembers that this line sets this variable, so the editor can show
-    /// what it ended up holding. The compiler's own temporaries are skipped,
-    /// and so is a line that sets the same thing twice.
-    fn note_assignment(&mut self, variable: &str) {
-        if variable.starts_with("$$") || self.current_line == 0 {
-            return;
-        }
-
-        let entry = (self.current_line, variable.to_string());
-
-        if !self.assignments.contains(&entry) {
-            self.assignments.push(entry);
-        }
     }
 
     fn len(&mut self, _len: &ast::Len) -> Result<()> {
@@ -607,19 +621,19 @@ set(0, double(3), 0, 0)
     }
 
     #[test]
-    fn the_stepper_knows_what_each_line_sets() {
+    fn the_stepper_names_what_a_function_counts_with() {
         let source = "\
-brightness = 10
-step = 2
-set(0, brightness, step, 0)
+def wipe():
+    for i in range(0, 3, 1):
+        set(i, 0, 0, 0)
+wipe()
+wipe()
 ";
 
         let stepping = compile_for_stepping(parse(source).unwrap()).unwrap();
+        let shown: Vec<&str> = stepping.variables.iter().map(|v| v.name.as_str()).collect();
 
-        assert_eq!(
-            stepping.assignments,
-            vec![(1, "brightness".to_string()), (2, "step".to_string())]
-        );
+        assert_eq!(shown, vec!["wipe.i", "wipe.i (2)"]);
     }
 
     #[test]

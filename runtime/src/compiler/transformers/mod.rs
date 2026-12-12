@@ -44,6 +44,16 @@ impl<'a> VariableAllocator<'a> {
         self.variables.push(variable.clone());
         variable
     }
+
+    /// A slot the program has a name for, even though the program never
+    /// declared it: a function's parameters and its own names, which the
+    /// stepper shows as 'function.name'. The number only keeps two calls
+    /// of the same function apart.
+    pub fn new_named_variable(&mut self, label: &str) -> String {
+        let variable = format!("$${}#{}", label, self.variables.len());
+        self.variables.push(variable.clone());
+        variable
+    }
 }
 
 trait Transformer {
