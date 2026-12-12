@@ -141,6 +141,30 @@ hr {
   flex-direction: column;
 }
 
+/* The picture of a code program, beside the text it was drawn from. */
+#mirror {
+  flex: auto;
+  display: none;
+  flex-direction: column;
+  min-width: 0;
+}
+
+#mirror-blocks {
+  flex: auto;
+  min-height: 0;
+}
+
+#mirror-reason {
+  margin: 5px;
+  padding: 6px 8px;
+  border-radius: 4px;
+  background: #eef1f5;
+  color: #44505f;
+  font-size: 14px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
 #error {
   margin: 0 0 5px;
   padding: 6px 8px;

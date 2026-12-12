@@ -7,6 +7,7 @@ import blocks from './blocks.js';
 import { generator } from './generator.js';
 import { codeGenerator } from './code-generator.js';
 import { createCodeEditor } from './code-editor.js';
+import { blocksFromProgram } from './block-mirror.js';
 import * as api from './api.js';
 
 const KIND_BLOCKS = 'blocks';
@@ -32,6 +33,7 @@ const ICONS = {
 let blocklyLoading = false;
 let codeEditor = null;
 let workspace = null;
+let mirror = null;
 let currentId = null;
 let currentKind = KIND_BLOCKS;
 let items = [];
@@ -142,8 +144,54 @@ function onConvertToCode() {
   });
 }
 
+// The same blocks, read only. Nothing here is ever saved: the text is the
+// program and this is a picture of it. Built on first use, because Blockly
+// cannot measure itself inside a pane that is still hidden.
+function mirrorWorkspace() {
+  if (!mirror) {
+    mirror = Blockly.inject('mirror-blocks', {
+      readOnly: true,
+      trashcan: false,
+      scrollbars: true,
+      zoom: { controls: true, wheel: true, startScale: 0.7 },
+    });
+  }
+
+  return mirror;
+}
+
+// Redrawn a moment after she stops typing. While the text does not read, the
+// last picture stays up rather than flickering away at every half-typed word.
+function updateMirror() {
+  if (currentKind !== KIND_CODE) {
+    return;
+  }
+
+  const reason = document.getElementById('mirror-reason');
+
+  let drawn;
+  try {
+    drawn = blocksFromProgram(JSON.parse(wasm.parse_source(codeEditor.getValue())));
+  } catch (error) {
+    // Half typed. The editor already underlines why, so the picture waits.
+    return;
+  }
+
+  if (drawn.reason) {
+    mirrorWorkspace().clear();
+    reason.textContent = `No picture: ${drawn.reason}.`;
+    reason.hidden = false;
+    return;
+  }
+
+  reason.hidden = true;
+  Blockly.serialization.workspaces.load(drawn.workspace, mirrorWorkspace());
+  Blockly.svgResize(mirrorWorkspace());
+}
+
 function setupCode() {
   let timer = null;
+  let drawing = null;
 
   codeEditor = createCodeEditor({
     parent: document.getElementById('code-source'),
@@ -165,6 +213,9 @@ function setupCode() {
 
       clearTimeout(timer);
       timer = setTimeout(() => save(id, kind, name, content), 1000);
+
+      clearTimeout(drawing);
+      drawing = setTimeout(updateMirror, 400);
     },
   });
 }
@@ -448,6 +499,8 @@ async function setCurrent(id) {
   if (item.kind === KIND_CODE) {
     codeEditor.setValue(typeof item.content === 'string' ? item.content : '');
     codeEditor.refresh();
+    mirrorWorkspace().clear();
+    updateMirror();
     return;
   }
 
@@ -467,6 +520,7 @@ function showEditor(kind) {
 
   document.getElementById('blockly').style.display = isCode ? 'none' : '';
   document.getElementById('code').style.display = isCode ? 'flex' : 'none';
+  document.getElementById('mirror').style.display = isCode ? 'flex' : 'none';
 
   // Both act on the block workspace, so a code program does not show them.
   document.getElementById('show-code').hidden = isCode;
@@ -474,6 +528,7 @@ function showEditor(kind) {
 
   if (isCode) {
     workspace.clear();
+    Blockly.svgResize(mirrorWorkspace());
     return;
   }
 

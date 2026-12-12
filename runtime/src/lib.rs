@@ -81,6 +81,15 @@ pub fn compile_source(source: &str) -> Result<String, JsError> {
     compiler::compile_program(program).map_err(|e| JsError::from(&*e))
 }
 
+/// The program as the parser read it. The block mirror draws from this, so it
+/// is the program as written, before the compiler rewrites anything.
+#[wasm_bindgen]
+pub fn parse_source(source: &str) -> Result<String, JsError> {
+    let program = lang::parse(source).map_err(|diagnostic| JsError::new(&diagnostic.to_string()))?;
+
+    serde_json::to_string(&program).map_err(|error| JsError::new(&error.to_string()))
+}
+
 /// The first problem in the source as JSON, or nothing when it reads cleanly.
 /// The editor uses this to underline without trying to compile.
 #[wasm_bindgen]
