@@ -225,6 +225,38 @@ function setupCode() {
       drawing = setTimeout(updateMirror, 400);
     },
   });
+
+  setupRibbons();
+}
+
+// Whether the bands around each block are drawn. The choice is this
+// browser's, not the program's, and private storage can refuse to keep it,
+// so a failure here only means it is forgotten by the next visit.
+const RIBBONS_KEY = 'fairy-lights.ribbons';
+
+function setupRibbons() {
+  const toggle = document.getElementById('ribbons');
+
+  let wanted = true;
+
+  try {
+    wanted = window.localStorage.getItem(RIBBONS_KEY) !== 'off';
+  } catch {
+    // Nothing kept: the bands are drawn, as they are for a first visit.
+  }
+
+  toggle.checked = wanted;
+  codeEditor.showRibbons(wanted);
+
+  toggle.addEventListener('change', () => {
+    codeEditor.showRibbons(toggle.checked);
+
+    try {
+      window.localStorage.setItem(RIBBONS_KEY, toggle.checked ? 'on' : 'off');
+    } catch {
+      // Forgotten by the next visit, which is no reason to refuse now.
+    }
+  });
 }
 
 // Walking the program a line at a time. Play is the same thing on a timer:

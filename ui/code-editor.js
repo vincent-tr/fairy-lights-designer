@@ -1,7 +1,7 @@
 // The editor for a code program: colours, indentation that follows the
 // language, and the parser's own diagnostic underlined where it happened.
 
-import { EditorState, StateEffect, StateField } from '@codemirror/state';
+import { Compartment, EditorState, StateEffect, StateField } from '@codemirror/state';
 import {
   Decoration,
   EditorView,
@@ -26,6 +26,8 @@ import {
 } from '@codemirror/language';
 import { linter, lintGutter } from '@codemirror/lint';
 import { tags } from '@lezer/highlight';
+
+import { ribbons } from './ribbons.js';
 
 // The lexer refuses tabs, so every level is spaces and so is the tab key.
 const INDENT = '    ';
@@ -215,7 +217,11 @@ const stepField = StateField.define({
 });
 
 export function createCodeEditor({ parent, diagnose, onChange }) {
-  const extensions = [
+  // The bands can be turned off without rebuilding the editor around them.
+  const band = new Compartment();
+  let drawBands = true;
+
+  const extensions = () => [
     lineNumbers(),
     highlightActiveLine(),
     highlightActiveLineGutter(),
@@ -227,6 +233,7 @@ export function createCodeEditor({ parent, diagnose, onChange }) {
     syntaxHighlighting(highlight),
     lintGutter(),
     diagnosticsFrom(diagnose),
+    band.of(drawBands ? ribbons : []),
     stepField,
     theme,
     keymap.of([indentWithTab, ...defaultKeymap, ...historyKeymap]),
@@ -239,7 +246,7 @@ export function createCodeEditor({ parent, diagnose, onChange }) {
 
   const view = new EditorView({
     parent,
-    state: EditorState.create({ doc: '', extensions }),
+    state: EditorState.create({ doc: '', extensions: extensions() }),
   });
 
   return {
@@ -248,7 +255,14 @@ export function createCodeEditor({ parent, diagnose, onChange }) {
     // Opening another program is not an edit, so it starts a fresh state:
     // undo must not reach back and write the previous program's text here.
     setValue(text) {
-      view.setState(EditorState.create({ doc: text, extensions }));
+      view.setState(EditorState.create({ doc: text, extensions: extensions() }));
+    },
+
+    // The bands around each block, which she can do without once she reads
+    // the indentation on her own.
+    showRibbons(on) {
+      drawBands = on;
+      view.dispatch({ effects: band.reconfigure(on ? ribbons : []) });
     },
 
     focus: () => view.focus(),

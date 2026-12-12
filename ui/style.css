@@ -168,6 +168,16 @@ hr {
   color: #555;
 }
 
+/* Its own group at the far end: it is about reading, not about running. */
+#ribbons-label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  font-size: 13px;
+  color: #555;
+}
+
 /* What the program holds right now, between the buttons and the text. */
 #step-variables {
   margin: 5px 5px 0;
