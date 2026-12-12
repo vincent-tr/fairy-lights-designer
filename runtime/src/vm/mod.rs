@@ -35,8 +35,13 @@ impl VM {
         self.state.stop();
     }
 
+    /// A program that has run past its last instruction is no longer
+    /// running, even though stepping keeps its machine around.
     pub fn running(&self) -> bool {
-        self.state.running()
+        match &self.state {
+            State::Running(state) => !state.machine.finished(),
+            State::Stopped => false,
+        }
     }
 
     pub fn load_executable(&mut self, exec: Executable) {
@@ -44,6 +49,56 @@ impl VM {
 
         let machine = Machine::load_executable(exec, self.api.clone());
         self.state.start(machine);
+    }
+
+    /// Runs a single instruction. False once the program has ended, by
+    /// running out or by failing.
+    ///
+    /// A program that simply runs out keeps its machine, because the last
+    /// thing the stepper shows is what the variables ended up holding.
+    pub fn step(&mut self) -> bool {
+        let State::Running(state) = &mut self.state else {
+            return false;
+        };
+
+        match state.step() {
+            Ok(true) => true,
+            Ok(false) => false,
+            Err(error) => {
+                error!("{}", error);
+                self.state.stop();
+                false
+            }
+        }
+    }
+
+    /// Where the program has got to, for matching against the line table.
+    pub fn instruction_index(&self) -> Option<usize> {
+        match &self.state {
+            State::Running(state) => Some(state.machine.instruction_index()),
+            State::Stopped => None,
+        }
+    }
+
+    pub fn locals(&self) -> Vec<i32> {
+        match &self.state {
+            State::Running(state) => state.machine.locals().to_vec(),
+            State::Stopped => Vec::new(),
+        }
+    }
+
+    pub fn sleeping(&self) -> bool {
+        match &self.state {
+            State::Running(state) => state.machine.sleeping(),
+            State::Stopped => false,
+        }
+    }
+
+    /// Cuts a sleep short, which is what stepping does instead of waiting.
+    pub fn wake(&mut self) {
+        if let State::Running(state) = &mut self.state {
+            state.machine.wake();
+        }
     }
 
     pub fn tick(&mut self) {
@@ -103,6 +158,17 @@ impl RunningState {
     pub fn new(machine: Machine) -> Self {
         info!("VM started");
         Self { machine }
+    }
+
+    pub fn step(&mut self) -> Result<bool> {
+        if self.machine.finished() {
+            return Ok(false);
+        }
+
+        let opcode = self.machine.fetch_instruction()?;
+        instructions::execute(&mut self.machine, opcode)?;
+
+        Ok(true)
     }
 
     pub fn tick(&mut self) -> Result<()> {

@@ -1,9 +1,11 @@
 // The editor for a code program: colours, indentation that follows the
 // language, and the parser's own diagnostic underlined where it happened.
 
-import { EditorState } from '@codemirror/state';
+import { EditorState, StateEffect, StateField } from '@codemirror/state';
 import {
+  Decoration,
   EditorView,
+  WidgetType,
   highlightActiveLine,
   highlightActiveLineGutter,
   keymap,
@@ -181,6 +183,76 @@ function diagnosticsFrom(diagnose) {
   }, { delay: 300 });
 }
 
+// Where the program has got to, and what each line it sets is holding now.
+const showStep = StateEffect.define();
+
+class ValueWidget extends WidgetType {
+  constructor(text) {
+    super();
+    this.text = text;
+  }
+
+  eq(other) {
+    return other.text === this.text;
+  }
+
+  toDOM() {
+    const span = document.createElement('span');
+    span.className = 'cm-value';
+    span.textContent = this.text;
+
+    return span;
+  }
+}
+
+function stepDecorations(state, step) {
+  if (!step) {
+    return Decoration.none;
+  }
+
+  const marks = [];
+  const lines = state.doc.lines;
+
+  if (step.line >= 1 && step.line <= lines) {
+    marks.push(
+      Decoration.line({ class: 'cm-step-line' }).range(state.doc.line(step.line).from),
+    );
+  }
+
+  for (const { line, name, value } of step.values || []) {
+    if (line < 1 || line > lines) {
+      continue;
+    }
+
+    marks.push(
+      Decoration.widget({
+        widget: new ValueWidget(`  ${name} = ${value}`),
+        side: 1,
+      }).range(state.doc.line(line).to),
+    );
+  }
+
+  return Decoration.set(marks, true);
+}
+
+const stepField = StateField.define({
+  create: () => Decoration.none,
+
+  update(decorations, transaction) {
+    for (const effect of transaction.effects) {
+      if (effect.is(showStep)) {
+        return stepDecorations(transaction.state, effect.value);
+      }
+    }
+
+    // An edit means the run no longer matches the text, and index.js stops
+    // the stepper; dropping them here keeps the two from disagreeing.
+    return transaction.docChanged ? Decoration.none : decorations;
+  },
+
+  provide: field => EditorView.decorations.from(field),
+});
+
 export function createCodeEditor({ parent, diagnose, onChange }) {
   const extensions = [
     lineNumbers(),
@@ -194,6 +266,7 @@ export function createCodeEditor({ parent, diagnose, onChange }) {
     syntaxHighlighting(highlight),
     lintGutter(),
     diagnosticsFrom(diagnose),
+    stepField,
     theme,
     keymap.of([indentWithTab, ...defaultKeymap, ...historyKeymap]),
     EditorView.updateListener.of(update => {
@@ -219,5 +292,18 @@ export function createCodeEditor({ parent, diagnose, onChange }) {
 
     focus: () => view.focus(),
     refresh: () => view.requestMeasure(),
+
+    // step is { line, values } while stepping, or null to clear it.
+    showStep(step) {
+      view.dispatch({ effects: showStep.of(step) });
+
+      if (step && step.line >= 1 && step.line <= view.state.doc.lines) {
+        view.dispatch({
+          effects: EditorView.scrollIntoView(view.state.doc.line(step.line).from, {
+            y: 'nearest',
+          }),
+        });
+      }
+    },
   };
 }

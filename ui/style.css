@@ -141,6 +141,66 @@ hr {
   flex-direction: column;
 }
 
+#step-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 5px 5px 0;
+}
+
+#step-bar button {
+  margin: 0;
+  width: auto;
+  padding: 4px 10px;
+  flex-direction: row;
+}
+
+#step-speed-label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  color: #555;
+}
+
+#step-state {
+  font-size: 13px;
+  color: #555;
+}
+
+/* What the program holds right now, under the text it is running. */
+#step-variables {
+  margin: 0 5px 5px;
+  padding: 4px 8px;
+  max-height: 140px;
+  overflow: auto;
+  border: 1px solid #bbb;
+  border-radius: 4px;
+  background: #fafafa;
+  font-family: monospace;
+  font-size: 13px;
+}
+
+#step-variables div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+#step-variables span:last-child {
+  color: #EF9F27;
+}
+
+/* The line about to run, and what each line it sets is holding. */
+.cm-step-line {
+  background: #fff6cc;
+}
+
+.cm-value {
+  color: #9aa0a6;
+  font-style: italic;
+}
+
 /* The picture of a code program, beside the text it was drawn from. */
 #mirror {
   flex: auto;

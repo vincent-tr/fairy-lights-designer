@@ -69,6 +69,7 @@ trait Transformer {
             ast::Node::Call(call) => self.transform_call(call),
             ast::Node::Return(return_) => self.transform_return(return_),
             ast::Node::Inlined(inlined) => self.transform_inlined(inlined),
+            ast::Node::AtLine(at_line) => self.transform_at_line(at_line),
             ast::Node::Literal(literal) => self.transform_literal(literal),
             ast::Node::Arithmetic(arithmetic) => self.transform_arithmetic(arithmetic),
             ast::Node::Between(between) => self.transform_between(between),
@@ -216,6 +217,12 @@ trait Transformer {
         self.transform_inplace(&mut inlined.body)?;
 
         Ok(ast::Node::Inlined(inlined))
+    }
+
+    fn transform_at_line(&mut self, mut at_line: ast::AtLine) -> Result<ast::Node> {
+        self.transform_inplace(&mut at_line.body)?;
+
+        Ok(ast::Node::AtLine(at_line))
     }
 
     fn transform_literal(&mut self, literal: ast::Literal) -> Result<ast::Node> {

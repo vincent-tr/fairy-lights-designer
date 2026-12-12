@@ -5,7 +5,7 @@ mod render;
 mod vm;
 
 pub use compiler::ast::Program;
-pub use compiler::{compile as compile_ast, compile_program};
+pub use compiler::{compile as compile_ast, compile_for_stepping, compile_program, Stepping};
 pub use lang::{parse, Diagnostic};
 
 use std::sync::{LazyLock, Mutex, MutexGuard};
@@ -22,6 +22,46 @@ static ALLOC: wee_alloc::WeeAlloc = wee_alloc::WeeAlloc::INIT;
 static SCENE : LazyLock<Mutex<Scene>> = LazyLock::new(|| Mutex::new(Scene::new()));
 static VM: LazyLock<Mutex<vm::VM>> = LazyLock::new(|| Mutex::new(vm::VM::new(Box::new(VMApi))));
 static FPS_PRINTER: FpsPrinter = FpsPrinter::new();
+
+/// What the stepper needs to say where the program is. Empty while the
+/// program is just running.
+static STEP_MODE: LazyLock<Mutex<Option<StepMode>>> = LazyLock::new(|| Mutex::new(None));
+
+/// Instructions one line may take before the stepper gives up on it, which
+/// stops a runaway loop from locking the page.
+const STEPS_PER_LINE: usize = 10_000;
+
+struct StepMode {
+    lines: Vec<(usize, u32)>,
+    variables: Vec<String>,
+    assignments: Vec<(u32, String)>,
+    /// What the variables held before the last instruction. A program that
+    /// ends takes its machine with it, and the last thing she looked at is
+    /// the one thing worth keeping.
+    held: Vec<i32>,
+}
+
+impl StepMode {
+    /// What the variables hold, or held just before the program ended.
+    fn values(&self) -> Vec<i32> {
+        let live = get_vm().locals();
+
+        if live.is_empty() { self.held.clone() } else { live }
+    }
+
+    /// The line an instruction belongs to: the last mark at or before it.
+    fn line_of(&self, index: usize) -> Option<u32> {
+        self.lines
+            .iter()
+            .rev()
+            .find(|(start, _)| *start <= index)
+            .map(|(_, line)| *line)
+    }
+}
+
+fn get_step_mode() -> MutexGuard<'static, Option<StepMode>> {
+    STEP_MODE.lock().unwrap()
+}
 
 fn get_scene() -> MutexGuard<'static, Scene> {
     SCENE.lock().unwrap()
@@ -100,11 +140,149 @@ pub fn diagnose_source(source: &str) -> Option<String> {
     }
 }
 
+/// Compiles the text and holds it at its first line, ready to be stepped.
+/// The render loop leaves the program alone while this is on.
+#[wasm_bindgen]
+pub fn start_stepping(source: &str) -> Result<(), JsError> {
+    let program = lang::parse(source).map_err(|diagnostic| JsError::new(&diagnostic.to_string()))?;
+    let stepping = compiler::compile_for_stepping(program).map_err(|e| JsError::from(&*e))?;
+
+    let exec = Executable::from_text(&stepping.text).map_err(|e| JsError::from(&*e))?;
+
+    get_vm().load_executable(exec);
+    get_scene().reset();
+
+    *get_step_mode() = Some(StepMode {
+        lines: stepping.lines,
+        variables: stepping.variables,
+        assignments: stepping.assignments,
+        held: get_vm().locals(),
+    });
+
+    Ok(())
+}
+
+#[wasm_bindgen]
+pub fn stop_stepping() {
+    *get_step_mode() = None;
+
+    get_vm().reset();
+    get_scene().reset();
+}
+
+#[wasm_bindgen]
+pub fn stepping() -> bool {
+    get_step_mode().is_some()
+}
+
+/// The line about to run, or nothing once the program has ended.
+#[wasm_bindgen]
+pub fn current_line() -> Option<u32> {
+    let mode = get_step_mode();
+    let mode = mode.as_ref()?;
+
+    mode.line_of(get_vm().instruction_index()?)
+}
+
+/// Runs until the program reaches a different line, and says which. A sleep
+/// is reported rather than waited out: stepping sets its own pace.
+#[wasm_bindgen]
+pub fn step_line() -> Option<u32> {
+    let started_on = current_line();
+
+    for _ in 0..STEPS_PER_LINE {
+        remember_values();
+
+        if !get_vm().step() {
+            return None;
+        }
+
+        get_vm().wake();
+
+        let line = current_line();
+
+        if line != started_on {
+            return line;
+        }
+    }
+
+    current_line()
+}
+
+/// Keeps what the variables hold, so the end of the program does not wipe
+/// the panel she is reading.
+fn remember_values() {
+    let values = get_vm().locals();
+
+    if values.is_empty() {
+        return;
+    }
+
+    if let Some(mode) = get_step_mode().as_mut() {
+        mode.held = values;
+    }
+}
+
+/// The variables and what they hold, in the order the program names them.
+/// The compiler's own temporaries are left out.
+#[wasm_bindgen]
+pub fn locals() -> String {
+    let mode = get_step_mode();
+
+    let Some(mode) = mode.as_ref() else {
+        return "[]".into();
+    };
+
+    let values = mode.values();
+
+    let named: Vec<_> = mode
+        .variables
+        .iter()
+        .enumerate()
+        .filter(|(_, name)| !name.starts_with("$$"))
+        .map(|(index, name)| {
+            serde_json::json!({ "name": name, "value": values.get(index).copied().unwrap_or(0) })
+        })
+        .collect();
+
+    serde_json::to_string(&named).unwrap_or_else(|_| "[]".into())
+}
+
+/// For each line that sets a variable, the variable and what it holds now.
+#[wasm_bindgen]
+pub fn line_values() -> String {
+    let mode = get_step_mode();
+
+    let Some(mode) = mode.as_ref() else {
+        return "[]".into();
+    };
+
+    let values = mode.values();
+
+    let hints: Vec<_> = mode
+        .assignments
+        .iter()
+        .filter_map(|(line, name)| {
+            let index = mode.variables.iter().position(|known| known == name)?;
+
+            Some(serde_json::json!({
+                "line": line,
+                "name": name,
+                "value": values.get(index).copied().unwrap_or(0),
+            }))
+        })
+        .collect();
+
+    serde_json::to_string(&hints).unwrap_or_else(|_| "[]".into())
+}
+
 #[wasm_bindgen]
 pub fn execute(input: &str) -> Result<(), JsError> {
     let exec = Executable::from_text(input).map_err(|e| JsError::from(&*e))?;
-    get_vm().load_executable(exec);
 
+    *get_step_mode() = None;
+
+    get_vm().load_executable(exec);
     get_scene().reset();
 
     Ok(())
@@ -112,6 +290,8 @@ pub fn execute(input: &str) -> Result<(), JsError> {
 
 #[wasm_bindgen]
 pub fn reset() {
+    *get_step_mode() = None;
+
     get_vm().reset();
     get_scene().reset();
 }
@@ -125,7 +305,8 @@ pub fn running() -> bool {
 pub fn render() -> Uint8ClampedArray {
     FPS_PRINTER.tick();
 
-    if get_vm().running() {
+    // While stepping, the program only moves when she asks it to.
+    if get_vm().running() && !stepping() {
         get_vm().tick();
 
         if !get_vm().running() {

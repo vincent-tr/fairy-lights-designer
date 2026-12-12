@@ -34,6 +34,7 @@ let blocklyLoading = false;
 let codeEditor = null;
 let workspace = null;
 let mirror = null;
+let playing = null;
 let currentId = null;
 let currentKind = KIND_BLOCKS;
 let items = [];
@@ -43,6 +44,7 @@ window.fairy_api = api;
 setupWasm();
 setupBlockly();
 setupCode();
+setupStepper();
 setupManagement();
 
 function setupWasm() {
@@ -211,6 +213,10 @@ function setupCode() {
       const kind = currentKind;
       const name = document.getElementById('name').value;
 
+      if (wasm.stepping()) {
+        stopStepping();
+      }
+
       clearTimeout(timer);
       timer = setTimeout(() => save(id, kind, name, content), 1000);
 
@@ -218,6 +224,128 @@ function setupCode() {
       drawing = setTimeout(updateMirror, 400);
     },
   });
+}
+
+// Walking the program a line at a time. Play is the same thing on a timer:
+// the pace is hers rather than the lights', which is the point of it.
+function setupStepper() {
+  document.getElementById('step').addEventListener('click', onStep);
+  document.getElementById('step-play').addEventListener('click', onPlay);
+  document.getElementById('step-stop').addEventListener('click', stopStepping);
+
+  document.getElementById('step-speed').addEventListener('input', () => {
+    if (playing !== null) {
+      startPlaying();
+    }
+  });
+}
+
+function onStep() {
+  if (!wasm.stepping()) {
+    if (!beginStepping()) {
+      return;
+    }
+
+    showStep(wasm.current_line());
+    return;
+  }
+
+  pause();
+  showStep(wasm.step_line());
+}
+
+function onPlay() {
+  if (playing !== null) {
+    pause();
+    return;
+  }
+
+  if (!wasm.stepping() && !beginStepping()) {
+    return;
+  }
+
+  startPlaying();
+}
+
+// Compiles the text and holds the program on its first line.
+function beginStepping() {
+  setError(null);
+
+  try {
+    wasm.start_stepping(codeEditor.getValue());
+  } catch (error) {
+    reportFailure(error);
+    return false;
+  }
+
+  document.getElementById('step-stop').disabled = false;
+  document.getElementById('step-variables').hidden = false;
+
+  return true;
+}
+
+function startPlaying() {
+  clearInterval(playing);
+
+  const every = Number(document.getElementById('step-speed').value);
+
+  playing = setInterval(() => showStep(wasm.step_line()), every);
+  document.getElementById('step-play').textContent = 'Pause';
+}
+
+function pause() {
+  clearInterval(playing);
+  playing = null;
+  document.getElementById('step-play').textContent = 'Play';
+}
+
+function stopStepping() {
+  pause();
+  wasm.stop_stepping();
+
+  codeEditor.showStep(null);
+
+  document.getElementById('step-stop').disabled = true;
+  document.getElementById('step-state').textContent = '';
+
+  const variables = document.getElementById('step-variables');
+  variables.hidden = true;
+  variables.textContent = '';
+}
+
+// The line about to run, highlighted, with what the program holds beside it.
+function showStep(line) {
+  if (line === undefined || line === null) {
+    pause();
+    document.getElementById('step-state').textContent = 'finished';
+    codeEditor.showStep(null);
+    showVariables();
+    return;
+  }
+
+  document.getElementById('step-state').textContent = `line ${line}`;
+
+  codeEditor.showStep({ line, values: JSON.parse(wasm.line_values()) });
+  showVariables();
+}
+
+function showVariables() {
+  const box = document.getElementById('step-variables');
+  const locals = JSON.parse(wasm.locals());
+
+  box.textContent = '';
+
+  for (const { name, value } of locals) {
+    const row = document.createElement('div');
+    const label = document.createElement('span');
+    const held = document.createElement('span');
+
+    label.textContent = name;
+    held.textContent = String(value);
+
+    row.append(label, held);
+    box.append(row);
+  }
 }
 
 function checkSingleTopBlock() {
@@ -229,6 +357,7 @@ function checkSingleTopBlock() {
 
 function run() {
   setError(null);
+  stopStepping();
 
   let bytecode;
   try {
@@ -480,6 +609,7 @@ function readEditor(kind) {
 }
 
 async function setCurrent(id) {
+  stopStepping();
   wasm.reset();
   const textbox = document.getElementById('bytecode');
   textbox.value = "";
@@ -531,6 +661,8 @@ function showEditor(kind) {
     Blockly.svgResize(mirrorWorkspace());
     return;
   }
+
+  stopStepping();
 
   Blockly.svgResize(workspace);
 }

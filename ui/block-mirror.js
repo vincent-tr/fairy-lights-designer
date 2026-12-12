@@ -78,6 +78,11 @@ function chain(blocks) {
 }
 
 function statements(node) {
+  // The line a statement was written on means nothing to a block.
+  if (node.type === 'at-line') {
+    return statements(node.body);
+  }
+
   if (node.type === 'sequence') {
     return node.items.flatMap(statements);
   }

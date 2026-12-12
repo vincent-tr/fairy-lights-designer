@@ -37,6 +37,10 @@ impl Variables {
             .ok_or_else(|| anyhow::anyhow!("Variable not found: {}", index))
     }
 
+    pub fn names(&self) -> &[String] {
+        &self.by_index
+    }
+
     pub fn len(&self) -> usize {
         self.by_index.len()
     }

@@ -87,7 +87,22 @@
       <div id="blockly"></div>
 
       <div id="code">
+        <div id="step-bar">
+          <button id="step" type="button">Step</button>
+          <button id="step-play" type="button">Play</button>
+          <button id="step-stop" type="button" disabled>Stop</button>
+
+          <label id="step-speed-label">
+            Speed
+            <input id="step-speed" type="range" min="50" max="1500" step="50" value="400" />
+          </label>
+
+          <span id="step-state"></span>
+        </div>
+
         <div id="code-source"></div>
+
+        <div id="step-variables" hidden></div>
       </div>
 
       <div id="mirror">

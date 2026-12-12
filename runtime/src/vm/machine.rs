@@ -100,4 +100,23 @@ impl Machine {
         self.wakeup_time > SystemTime::now()
     }
 
+    /// Stops waiting. Stepping reports a sleep rather than sitting through it.
+    pub fn wake(&mut self) {
+        self.wakeup_time = SystemTime::now();
+    }
+
+    pub fn instruction_index(&self) -> usize {
+        self.instruction_index
+    }
+
+    /// True once the program has run past its last instruction, which is how
+    /// a program that is not an endless loop ends.
+    pub fn finished(&self) -> bool {
+        self.instruction_index >= self.instructions.len()
+    }
+
+    pub fn locals(&self) -> &[i32] {
+        &self.locals
+    }
+
 }

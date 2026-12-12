@@ -17,7 +17,7 @@ pub fn take_definitions(body: &mut ast::Node) -> HashMap<String, ast::Def> {
 
     if let ast::Node::Sequence(sequence) = body {
         sequence.items.retain(|item| {
-            let ast::Node::Def(def) = item.as_ref() else {
+            let ast::Node::Def(def) = item.inner() else {
                 return true;
             };
 
@@ -137,7 +137,7 @@ impl Transformer for Inliner<'_> {
     /// A call on a line of its own leaves nothing behind, so it loses the
     /// Pop that a naked value would need.
     fn transform_naked(&mut self, mut naked: ast::Naked) -> Result<ast::Node> {
-        let ast::Node::Call(call) = naked.value.as_ref() else {
+        let ast::Node::Call(call) = naked.value.inner() else {
             self.transform_inplace(&mut naked.value)?;
 
             return Ok(ast::Node::Naked(naked));
@@ -165,7 +165,7 @@ impl Transformer for Inliner<'_> {
     }
 
     fn transform_set_variables(&mut self, set_variables: ast::SetVariables) -> Result<ast::Node> {
-        let ast::Node::Call(call) = set_variables.value.as_ref() else {
+        let ast::Node::Call(call) = set_variables.value.inner() else {
             anyhow::bail!("Only a call gives back several values at once");
         };
 
@@ -347,6 +347,7 @@ fn walk<'a>(node: &'a ast::Node, visit: &mut impl FnMut(&'a ast::Node)) {
             }
         }
         ast::Node::Inlined(inlined) => walk(&inlined.body, visit),
+        ast::Node::AtLine(at_line) => walk(&at_line.body, visit),
         ast::Node::Arithmetic(arithmetic) => {
             walk(&arithmetic.op1, visit);
             walk(&arithmetic.op2, visit);

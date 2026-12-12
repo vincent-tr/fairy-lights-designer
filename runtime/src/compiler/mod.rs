@@ -34,11 +34,32 @@ const HEADER_BYTES: usize = 4 * size_of::<u32>();
 /// measures the compiled text.
 const MAX_OPCODES: usize = (BYTE_LIMIT - HEADER_BYTES) / size_of::<OpCode>();
 
+/// What the stepper needs beside the program itself.
+pub struct Stepping {
+    pub text: String,
+
+    /// Where each run of steps came from, as (first step, source line). A
+    /// step's line is the one in the last pair at or before it. Empty for a
+    /// blocks program, which has no lines to point at.
+    pub lines: Vec<(usize, u32)>,
+
+    /// The variables in slot order, the compiler's own temporaries included.
+    pub variables: Vec<String>,
+
+    /// The variable each line sets, for showing its value at the end of that
+    /// line. A line that sets nothing is not in here.
+    pub assignments: Vec<(u32, String)>,
+}
+
 pub fn compile(input: &str) -> Result<String> {
     compile_program(serde_json::from_str(input)?)
 }
 
-pub fn compile_program(mut program: Program) -> Result<String> {
+pub fn compile_program(program: Program) -> Result<String> {
+    Ok(compile_for_stepping(program)?.text)
+}
+
+pub fn compile_for_stepping(mut program: Program) -> Result<Stepping> {
     info!("Got input program:\n{}", program);
 
     transformers::transform(&mut program)?;
@@ -49,6 +70,10 @@ pub fn compile_program(mut program: Program) -> Result<String> {
     let mut compiler = Compiler::new(variables);
 
     compiler.node(&program.body)?;
+
+    let lines = compiler.lines.clone();
+    let assignments = compiler.assignments.clone();
+    let variables = compiler.variables.names().to_vec();
     let exec = compiler.generate()?;
 
     info!("Compiled into executable:\n{}", exec);
@@ -66,7 +91,12 @@ pub fn compile_program(mut program: Program) -> Result<String> {
         );
     }
 
-    Ok(text)
+    Ok(Stepping {
+        text,
+        lines,
+        variables,
+        assignments,
+    })
 }
 
 struct Compiler {
@@ -74,6 +104,9 @@ struct Compiler {
     variables: Variables,
     loop_manager_stack: LoopManagerStack,
     return_manager_stack: ReturnManagerStack,
+    lines: Vec<(usize, u32)>,
+    assignments: Vec<(u32, String)>,
+    current_line: u32,
 }
 
 impl Compiler {
@@ -83,6 +116,9 @@ impl Compiler {
             variables,
             loop_manager_stack: LoopManagerStack::new(),
             return_manager_stack: ReturnManagerStack::new(),
+            lines: Vec::new(),
+            assignments: Vec::new(),
+            current_line: 0,
         }
     }
 
@@ -110,6 +146,7 @@ impl Compiler {
             ast::Node::Break(break_) => self.break_(break_),
             ast::Node::Continue(continue_) => self.continue_(continue_),
             ast::Node::Inlined(inlined) => self.inlined(inlined),
+            ast::Node::AtLine(at_line) => self.at_line(at_line),
             ast::Node::Return(return_) => self.return_(return_),
             ast::Node::Literal(literal) => self.literal(literal),
             ast::Node::Arithmetic(arithmetic) => self.arithmetic(arithmetic),
@@ -239,6 +276,37 @@ impl Compiler {
         self.loop_manager_stack.emit_continue(&mut self.code)
     }
 
+    /// A statement, with the line it was written on noted on both sides of it:
+    /// what a loop emits after its body belongs to the loop, not to the last
+    /// line inside it.
+    fn at_line(&mut self, at_line: &ast::AtLine) -> Result<()> {
+        self.mark_line(at_line.line);
+        self.node(&at_line.body)?;
+        self.mark_line(at_line.line);
+
+        Ok(())
+    }
+
+    fn mark_line(&mut self, line: u32) {
+        self.current_line = line;
+
+        let index = self.code.current_index();
+
+        if let Some(last) = self.lines.last_mut() {
+            // Nothing was emitted since the last mark, so this one replaces it.
+            if last.0 == index {
+                last.1 = line;
+                return;
+            }
+
+            if last.1 == line {
+                return;
+            }
+        }
+
+        self.lines.push((index, line));
+    }
+
     /// The body of one call, written out where it was called. Its 'return'
     /// lines are jumps to the end of it.
     fn inlined(&mut self, inlined: &ast::Inlined) -> Result<()> {
@@ -313,12 +381,29 @@ impl Compiler {
     }
 
     fn set_variable(&mut self, set_variable: &ast::SetVariable) -> Result<()> {
+        self.note_assignment(&set_variable.variable);
+
         self.node(&set_variable.value)?;
         self.code.emit(OpCode::PopVariable {
             index: self.variables.get_index(&set_variable.variable)?,
         });
 
         Ok(())
+    }
+
+    /// Remembers that this line sets this variable, so the editor can show
+    /// what it ended up holding. The compiler's own temporaries are skipped,
+    /// and so is a line that sets the same thing twice.
+    fn note_assignment(&mut self, variable: &str) {
+        if variable.starts_with("$$") || self.current_line == 0 {
+            return;
+        }
+
+        let entry = (self.current_line, variable.to_string());
+
+        if !self.assignments.contains(&entry) {
+            self.assignments.push(entry);
+        }
     }
 
     fn len(&mut self, _len: &ast::Len) -> Result<()> {
@@ -415,6 +500,126 @@ mod tests {
         let colors = colors.lock().unwrap();
 
         colors.clone()
+    }
+
+    /// Walks the program one instruction at a time and writes down each line
+    /// as it is reached, which is what the stepper shows.
+    fn step_through(source: &str) -> Vec<u32> {
+        let program = parse(source).expect("the program should read cleanly");
+        let stepping = compile_for_stepping(program).expect("the program should compile");
+        let exec = Executable::from_text(&stepping.text).expect("the bytecode should load");
+
+        let colors: Colors = Arc::new(Mutex::new(vec![(0, 0, 0); LIGHTS]));
+        let mut vm = VM::new(Box::new(Strip { colors }));
+
+        vm.load_executable(exec);
+
+        let line_of = |index: usize| {
+            stepping
+                .lines
+                .iter()
+                .rev()
+                .find(|(start, _)| *start <= index)
+                .map(|(_, line)| *line)
+        };
+
+        let mut visited = Vec::new();
+        let mut last = None;
+
+        for _ in 0..10_000 {
+            let Some(index) = vm.instruction_index() else {
+                break;
+            };
+
+            let line = line_of(index);
+
+            if line != last {
+                if let Some(line) = line {
+                    visited.push(line);
+                }
+                last = line;
+            }
+
+            vm.wake();
+
+            if !vm.step() {
+                break;
+            }
+        }
+
+        visited
+    }
+
+    #[test]
+    fn the_stepper_walks_the_lines_in_order() {
+        let source = "\
+x = 1
+x = x + 1
+set(0, x, 0, 0)
+";
+
+        assert_eq!(step_through(source), vec![1, 2, 3]);
+    }
+
+    #[test]
+    fn the_stepper_goes_round_a_loop() {
+        let source = "\
+total = 0
+for i in range(0, 2, 1):
+    total = total + 1
+set(0, total, 0, 0)
+";
+
+        let visited = step_through(source);
+
+        assert_eq!(visited.first(), Some(&1));
+        assert_eq!(visited.last(), Some(&4));
+        assert_eq!(
+            visited.iter().filter(|line| **line == 3).count(),
+            2,
+            "the body runs twice, so its line is reached twice: {:?}",
+            visited
+        );
+        assert!(
+            visited.iter().all(|line| (1..=4).contains(line)),
+            "every line is one of the four written: {:?}",
+            visited
+        );
+    }
+
+    #[test]
+    fn a_line_inside_a_function_is_the_line_it_was_written_on() {
+        let source = "\
+def double(n):
+    return n * 2
+
+set(0, double(3), 0, 0)
+";
+
+        let visited = step_through(source);
+
+        assert!(
+            visited.contains(&2),
+            "stepping into the call reaches the return line: {:?}",
+            visited
+        );
+        assert_eq!(visited.last(), Some(&4));
+    }
+
+    #[test]
+    fn the_stepper_knows_what_each_line_sets() {
+        let source = "\
+brightness = 10
+step = 2
+set(0, brightness, step, 0)
+";
+
+        let stepping = compile_for_stepping(parse(source).unwrap()).unwrap();
+
+        assert_eq!(
+            stepping.assignments,
+            vec![(1, "brightness".to_string()), (2, "step".to_string())]
+        );
     }
 
     #[test]

@@ -50,6 +50,7 @@ pub enum Node {
     Call(Call),
     Return(Return),
     Inlined(Inlined),
+    AtLine(AtLine),
     Literal(Literal),
     Arithmetic(Arithmetic),
     Between(Between),
@@ -61,6 +62,16 @@ pub enum Node {
     Get(Get),
     Set(Set),
     Sleep(Sleep),
+}
+
+impl Node {
+    /// The statement itself, with any line wrapper taken off.
+    pub fn inner(&self) -> &Node {
+        match self {
+            Node::AtLine(at_line) => at_line.body.inner(),
+            other => other,
+        }
+    }
 }
 
 impl AstDisplay for Node {
@@ -84,6 +95,7 @@ impl AstDisplay for Node {
             Node::Call(c) => c.display(writer),
             Node::Return(r) => r.display(writer),
             Node::Inlined(i) => i.display(writer),
+            Node::AtLine(a) => a.display(writer),
             Node::Literal(l) => l.display(writer),
             Node::Arithmetic(a) => a.display(writer),
             Node::Between(b) => b.display(writer),
@@ -457,6 +469,22 @@ impl AstDisplay for Inlined {
         self.body.display(writer);
         writer.finish_line();
         writer.dedent();
+    }
+}
+
+/// Where a statement was written. The parser puts one of these around every
+/// statement so the compiler can say which line each step came from; blocks
+/// have no lines and never produce one.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AtLine {
+    pub line: u32,
+    pub body: Box<Node>,
+}
+
+/// Shows nothing of itself, so the debug log reads as the program does.
+impl AstDisplay for AtLine {
+    fn display(&self, writer: &mut AstDisplayWriter) {
+        self.body.display(writer);
     }
 }
 

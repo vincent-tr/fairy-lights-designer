@@ -91,7 +91,7 @@ impl<'a> Parser<'a> {
                 .with_hint("try: set(0, 255, 0, 0)"));
         }
 
-        if items.iter().all(|item| matches!(item, ast::Node::Def(_))) {
+        if items.iter().all(|item| matches!(item.inner(), ast::Node::Def(_))) {
             return Err(
                 Diagnostic::new(1, 1, 1, "this program only holds functions, so it does nothing")
                     .with_hint("add a line that calls one of them"),
@@ -108,7 +108,16 @@ impl<'a> Parser<'a> {
 
     // --- statements ---
 
+    /// Every statement remembers the line it was written on, which is what
+    /// lets the stepper say where the program has got to.
     fn statement(&mut self) -> Result<ast::Node, Diagnostic> {
+        let line = self.peek().line;
+        let body = Box::new(self.statement_body()?);
+
+        Ok(ast::Node::AtLine(ast::AtLine { line, body }))
+    }
+
+    fn statement_body(&mut self) -> Result<ast::Node, Diagnostic> {
         match &self.peek().kind {
             TokenKind::Def => self.def_statement(),
             TokenKind::Return => self.return_statement(),
@@ -1045,6 +1054,7 @@ impl<'a> Parser<'a> {
 /// True when every way out of the body goes through a 'return'.
 fn always_returns(node: &ast::Node) -> bool {
     match node {
+        ast::Node::AtLine(at_line) => always_returns(&at_line.body),
         ast::Node::Return(_) => true,
         ast::Node::Sequence(sequence) => sequence.items.iter().any(|item| always_returns(item)),
         ast::Node::If(if_) => {
