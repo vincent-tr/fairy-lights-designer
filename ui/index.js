@@ -215,7 +215,8 @@ function reportFailure(error) {
   setError(String(error.message || error));
 }
 
-// Underlines nothing yet; the editor that can is a later phase.
+// The editor underlines the same problem; this puts it in the error box too,
+// where it is visible without hovering.
 function showDiagnostic(source) {
   const reported = wasm.diagnose_source(source);
 

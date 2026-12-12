@@ -1,8 +1,9 @@
 mod between;
 mod compare;
+mod functions;
 mod loops;
 
-use std::{cell::RefCell, mem::swap};
+use std::{cell::RefCell, collections::HashSet, mem::swap};
 
 use anyhow::Result;
 
@@ -10,11 +11,18 @@ use super::ast::{self, Program};
 
 use between::Between;
 use compare::Compare;
+use functions::Inliner;
 use loops::Loops;
 
 pub fn transform(program: &mut Program) -> Result<()> {
+    // Calls are written out first, so everything after this sees one flat
+    // program and never has to know a function was there.
+    let definitions = functions::take_definitions(&mut program.body);
+    let globals: HashSet<String> = program.variables.iter().cloned().collect();
+
     let variable_allocator = RefCell::new(VariableAllocator::new(&mut program.variables));
 
+    Inliner::new(&definitions, &globals, &variable_allocator).transform_inplace(&mut program.body)?;
     Loops::new(&variable_allocator).transform_inplace(&mut program.body)?;
     Between::new(&variable_allocator).transform_inplace(&mut program.body)?;
     Compare::new(&variable_allocator).transform_inplace(&mut program.body)?;
@@ -57,12 +65,17 @@ trait Transformer {
             ast::Node::Loop(loop_) => self.transform_loop(loop_),
             ast::Node::Break(break_) => self.transform_break(break_),
             ast::Node::Continue(continue_) => self.transform_continue(continue_),
+            ast::Node::Def(def) => self.transform_def(def),
+            ast::Node::Call(call) => self.transform_call(call),
+            ast::Node::Return(return_) => self.transform_return(return_),
+            ast::Node::Inlined(inlined) => self.transform_inlined(inlined),
             ast::Node::Literal(literal) => self.transform_literal(literal),
             ast::Node::Arithmetic(arithmetic) => self.transform_arithmetic(arithmetic),
             ast::Node::Between(between) => self.transform_between(between),
             ast::Node::Rand(rand) => self.transform_rand(rand),
             ast::Node::GetVariable(get_variable) => self.transform_get_variable(get_variable),
             ast::Node::SetVariable(set_variable) => self.transform_set_variable(set_variable),
+            ast::Node::SetVariables(set_variables) => self.transform_set_variables(set_variables),
             ast::Node::Len(len) => self.transform_len(len),
             ast::Node::Get(get) => self.transform_get(get),
             ast::Node::Set(set) => self.transform_set(set),
@@ -177,6 +190,34 @@ trait Transformer {
         Ok(ast::Node::Continue(continue_))
     }
 
+    fn transform_def(&mut self, mut def: ast::Def) -> Result<ast::Node> {
+        self.transform_inplace(&mut def.body)?;
+
+        Ok(ast::Node::Def(def))
+    }
+
+    fn transform_call(&mut self, mut call: ast::Call) -> Result<ast::Node> {
+        for argument in call.arguments.iter_mut() {
+            self.transform_inplace(argument)?;
+        }
+
+        Ok(ast::Node::Call(call))
+    }
+
+    fn transform_return(&mut self, mut return_: ast::Return) -> Result<ast::Node> {
+        for value in return_.values.iter_mut() {
+            self.transform_inplace(value)?;
+        }
+
+        Ok(ast::Node::Return(return_))
+    }
+
+    fn transform_inlined(&mut self, mut inlined: ast::Inlined) -> Result<ast::Node> {
+        self.transform_inplace(&mut inlined.body)?;
+
+        Ok(ast::Node::Inlined(inlined))
+    }
+
     fn transform_literal(&mut self, literal: ast::Literal) -> Result<ast::Node> {
         Ok(ast::Node::Literal(literal))
     }
@@ -211,6 +252,12 @@ trait Transformer {
         self.transform_inplace(&mut set_variable.value)?;
 
         Ok(ast::Node::SetVariable(set_variable))
+    }
+
+    fn transform_set_variables(&mut self, mut set_variables: ast::SetVariables) -> Result<ast::Node> {
+        self.transform_inplace(&mut set_variables.value)?;
+
+        Ok(ast::Node::SetVariables(set_variables))
     }
 
     fn transform_len(&mut self, len: ast::Len) -> Result<ast::Node> {

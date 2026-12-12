@@ -5,6 +5,8 @@ pub enum TokenKind {
     Name(String),
     Number(i32),
 
+    Def,
+    Return,
     If,
     Elif,
     Else,
@@ -51,6 +53,8 @@ impl TokenKind {
         match self {
             TokenKind::Name(name) => format!("'{}'", name),
             TokenKind::Number(value) => format!("'{}'", value),
+            TokenKind::Def => "'def'".into(),
+            TokenKind::Return => "'return'".into(),
             TokenKind::If => "'if'".into(),
             TokenKind::Elif => "'elif'".into(),
             TokenKind::Else => "'else'".into(),
@@ -318,6 +322,8 @@ fn lex_line(
 
 fn keyword(text: &str) -> Option<TokenKind> {
     Some(match text {
+        "def" => TokenKind::Def,
+        "return" => TokenKind::Return,
         "if" => TokenKind::If,
         "elif" => TokenKind::Elif,
         "else" => TokenKind::Else,

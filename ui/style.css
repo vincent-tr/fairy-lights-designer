@@ -106,10 +106,32 @@ hr {
   flex-direction: column;
 }
 
-#bytecode {
-  margin: 5px;
+/* The error sits above the bytecode rather than beside it. The column
+   carries the gutter so that both can be exactly as wide as it is. */
+#program-output {
   flex: auto;
+  min-width: 0;
   align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  padding: 5px;
+  box-sizing: border-box;
+}
+
+/* Nothing in the panel has a width of its own: it is as wide as the picture
+   above it. A box measured at zero and then stretched to the full width can
+   never widen it, because a percentage counts for nothing while the panel is
+   being measured and applies once it has been. */
+#program-output > * {
+  width: 0;
+  min-width: 100%;
+  box-sizing: border-box;
+}
+
+#bytecode {
+  margin: 0;
+  flex: auto;
+  min-height: 0;
   resize: none;
 }
 
@@ -120,14 +142,21 @@ hr {
 }
 
 #error {
-  margin: 0 5px 5px;
+  margin: 0 0 5px;
   padding: 6px 8px;
   border-radius: 4px;
   background: #fdecea;
   color: #8a1c12;
   font-family: monospace;
   font-size: 13px;
+
+  /* A long message wraps, and a word with nowhere to break is cut rather than
+     allowed to stick out. Past half the panel it scrolls instead of growing.*/
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  flex: 0 1 auto;
+  max-height: 50%;
+  overflow: auto;
 }
 
 #code-source {

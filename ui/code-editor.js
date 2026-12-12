@@ -31,8 +31,8 @@ const INDENT = '    ';
 
 // Mirrors the keyword table in runtime/src/lang/lexer.rs.
 const KEYWORDS = new Set([
-  'if', 'elif', 'else', 'while', 'until', 'repeat', 'for', 'in',
-  'break', 'continue', 'and', 'or', 'not',
+  'def', 'return', 'if', 'elif', 'else', 'while', 'until', 'repeat', 'for',
+  'in', 'break', 'continue', 'and', 'or', 'not',
 ]);
 const BOOLEANS = new Set(['True', 'False']);
 

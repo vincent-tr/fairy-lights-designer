@@ -1,6 +1,7 @@
 pub(crate) mod ast;
 mod code_gen;
 mod loop_manager;
+mod return_manager;
 mod transformers;
 mod variables;
 
@@ -9,6 +10,7 @@ use std::mem::size_of;
 use code_gen::{CodeGen, Updateable};
 use log::info;
 use loop_manager::LoopManagerStack;
+use return_manager::ReturnManagerStack;
 use variables::Variables;
 
 use crate::vm::{executable::{Executable, OpCode}, i24::i24};
@@ -71,6 +73,7 @@ struct Compiler {
     code: CodeGen,
     variables: Variables,
     loop_manager_stack: LoopManagerStack,
+    return_manager_stack: ReturnManagerStack,
 }
 
 impl Compiler {
@@ -79,11 +82,13 @@ impl Compiler {
             code: CodeGen::new(),
             variables,
             loop_manager_stack: LoopManagerStack::new(),
+            return_manager_stack: ReturnManagerStack::new(),
         }
     }
 
     pub fn generate(self) -> Result<Executable> {
         self.loop_manager_stack.end()?;
+        self.return_manager_stack.end()?;
 
         Ok(Executable::new(
             STACK_SIZE as u32,
@@ -104,6 +109,8 @@ impl Compiler {
             ast::Node::Loop(loop_) => self.loop_(loop_),
             ast::Node::Break(break_) => self.break_(break_),
             ast::Node::Continue(continue_) => self.continue_(continue_),
+            ast::Node::Inlined(inlined) => self.inlined(inlined),
+            ast::Node::Return(return_) => self.return_(return_),
             ast::Node::Literal(literal) => self.literal(literal),
             ast::Node::Arithmetic(arithmetic) => self.arithmetic(arithmetic),
             ast::Node::Rand(rand) => self.rand(rand),
@@ -232,6 +239,39 @@ impl Compiler {
         self.loop_manager_stack.emit_continue(&mut self.code)
     }
 
+    /// The body of one call, written out where it was called. Its 'return'
+    /// lines are jumps to the end of it.
+    fn inlined(&mut self, inlined: &ast::Inlined) -> Result<()> {
+        let results = inlined
+            .results
+            .iter()
+            .map(|name| self.variables.get_index(name))
+            .collect::<Result<Vec<u8>>>()?;
+
+        self.return_manager_stack.begin_call(results);
+        self.node(&inlined.body)?;
+        self.return_manager_stack.end_call(&mut self.code)
+    }
+
+    fn return_(&mut self, return_: &ast::Return) -> Result<()> {
+        let results = self.return_manager_stack.results()?;
+
+        if results.len() != return_.values.len() {
+            anyhow::bail!(
+                "A 'return' gives back {} values where {} were expected",
+                return_.values.len(),
+                results.len()
+            );
+        }
+
+        for (value, index) in return_.values.iter().zip(results) {
+            self.node(value)?;
+            self.code.emit(OpCode::PopVariable { index });
+        }
+
+        self.return_manager_stack.emit_return(&mut self.code)
+    }
+
     fn literal(&mut self, literal: &ast::Literal) -> Result<()> {
         self.code.emit(OpCode::PushConstant {
             value: literal.value.try_into()?,
@@ -314,5 +354,309 @@ impl Compiler {
         self.code.emit(OpCode::Sleep);
 
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::{Arc, Mutex};
+
+    use super::*;
+    use crate::lang::parse;
+    use crate::vm::{ExternalApi, VM};
+
+    const LIGHTS: usize = 100;
+
+    type Colors = Arc<Mutex<Vec<(u8, u8, u8)>>>;
+
+    struct Strip {
+        colors: Colors,
+    }
+
+    impl ExternalApi for Strip {
+        /// The low end, so a program that reaches for a random number still
+        /// gives the same answer every run.
+        fn rand(&self, min: i32, _max: i32) -> i32 {
+            min
+        }
+
+        fn len(&self) -> usize {
+            LIGHTS
+        }
+
+        fn get(&self, index: usize) -> (u8, u8, u8) {
+            self.colors.lock().unwrap()[index]
+        }
+
+        fn set(&self, index: usize, color: (u8, u8, u8)) {
+            self.colors.lock().unwrap()[index] = color;
+        }
+    }
+
+    /// Compiles the source and runs it on the real VM, which is the only way
+    /// to see whether the jumps a written-out call makes land where they
+    /// should. A program stops by running off its own end.
+    fn run(source: &str) -> Vec<(u8, u8, u8)> {
+        let program = parse(source).expect("the program should read cleanly");
+        let text = compile_program(program).expect("the program should compile");
+        let exec = Executable::from_text(&text).expect("the bytecode should load");
+
+        let colors: Colors = Arc::new(Mutex::new(vec![(0, 0, 0); LIGHTS]));
+        let mut vm = VM::new(Box::new(Strip {
+            colors: colors.clone(),
+        }));
+
+        vm.load_executable(exec);
+
+        while vm.running() {
+            vm.tick();
+        }
+
+        let colors = colors.lock().unwrap();
+
+        colors.clone()
+    }
+
+    #[test]
+    fn a_function_hands_its_answer_back() {
+        let lights = run("def double(n):\n    return n * 2\nset(0, double(3), 0, 0)\n");
+
+        assert_eq!(lights[0], (6, 0, 0));
+    }
+
+    #[test]
+    fn a_return_leaves_a_loop_as_well_as_the_function() {
+        let source = "\
+def first_match(limit):
+    for i in range(0, limit, 1):
+        if i == 3:
+            return i
+    return 0
+
+set(0, first_match(10), 0, 0)
+";
+
+        assert_eq!(run(source)[0], (3, 0, 0));
+    }
+
+    #[test]
+    fn every_call_starts_with_blank_names() {
+        let source = "\
+def count_up(n):
+    total = 0
+    for i in range(0, n, 1):
+        total = total + 1
+    return total
+
+set(0, count_up(2), count_up(3), 0)
+";
+
+        assert_eq!(run(source)[0], (2, 3, 0));
+    }
+
+    #[test]
+    fn a_call_can_sit_inside_another_call() {
+        let source = "\
+def double(n):
+    return n * 2
+
+def quadruple(n):
+    return double(double(n))
+
+set(0, quadruple(2), 0, 0)
+";
+
+        assert_eq!(run(source)[0], (8, 0, 0));
+    }
+
+    #[test]
+    fn a_function_on_a_line_of_its_own_paints() {
+        let source = "\
+def dot(i):
+    set(i, 1, 2, 3)
+
+dot(5)
+set(0, 9, 0, 0)
+";
+
+        let lights = run(source);
+
+        assert_eq!(lights[5], (1, 2, 3));
+        assert_eq!(lights[0], (9, 0, 0));
+    }
+
+    #[test]
+    fn a_bare_return_leaves_the_function_early() {
+        let source = "\
+def paint(n):
+    if n == 0:
+        return
+    set(n, 7, 7, 7)
+
+paint(0)
+paint(4)
+set(0, 9, 0, 0)
+";
+
+        let lights = run(source);
+
+        assert_eq!(lights[4], (7, 7, 7));
+        assert_eq!(lights[0], (9, 0, 0));
+    }
+
+    #[test]
+    fn several_values_come_back_at_once() {
+        let source = "\
+def pick(i):
+    return i, i + 1, i + 2
+
+r, g, b = pick(10)
+set(0, r, g, b)
+";
+
+        assert_eq!(run(source)[0], (10, 11, 12));
+    }
+
+    #[test]
+    fn a_call_inside_a_loop_starts_over_each_time() {
+        let source = "\
+def count_up(n):
+    total = 0
+    for step in range(0, n, 1):
+        total = total + 1
+    return total
+
+for i in range(1, 4, 1):
+    set(i, count_up(i), 0, 0)
+";
+
+        let lights = run(source);
+
+        assert_eq!(lights[1], (1, 0, 0));
+        assert_eq!(lights[2], (2, 0, 0));
+        assert_eq!(lights[3], (3, 0, 0));
+    }
+
+    #[test]
+    fn a_call_works_in_a_condition() {
+        let source = "\
+def double(n):
+    return n * 2
+
+i = 0
+while double(i) < 6:
+    set(i, 4, 0, 0)
+    i = i + 1
+
+set(9, 9, 0, 0)
+";
+
+        let lights = run(source);
+
+        assert_eq!(lights[0], (4, 0, 0));
+        assert_eq!(lights[2], (4, 0, 0));
+        assert_eq!(lights[3], (0, 0, 0));
+        assert_eq!(lights[9], (9, 0, 0));
+    }
+
+    #[test]
+    fn a_function_reads_the_programs_own_variables() {
+        let source = "\
+brightness = 7
+
+def dim(n):
+    return n * brightness
+
+set(0, dim(2), 0, 0)
+";
+
+        assert_eq!(run(source)[0], (14, 0, 0));
+    }
+
+    #[test]
+    fn a_function_writes_the_programs_own_variables() {
+        let source = "\
+count = 0
+
+def tick():
+    count = count + 1
+
+tick()
+tick()
+tick()
+set(0, count, 0, 0)
+";
+
+        assert_eq!(run(source)[0], (3, 0, 0));
+    }
+
+    /// A name the program never sets belongs to the one call it is in, so two
+    /// calls cannot see each other's.
+    #[test]
+    fn a_name_the_program_does_not_hold_stays_inside_the_function() {
+        let source = "\
+def bump(n):
+    scratch = n + 1
+    return scratch
+
+set(0, bump(1), bump(5), 0)
+";
+
+        assert_eq!(run(source)[0], (2, 6, 0));
+    }
+
+    /// The walking light, which is what asked for all of this: a function
+    /// that moves a variable of the program along.
+    #[test]
+    fn a_function_can_walk_a_light_along_the_strip() {
+        let source = "\
+last_index = 0
+
+def next_light():
+    set(last_index, 0, 0, 255)
+
+    last_index = last_index + 1
+
+    if last_index == len():
+        last_index = 0
+
+    set(last_index, 255, 255, 255)
+
+repeat 3:
+    next_light()
+";
+
+        let lights = run(source);
+
+        assert_eq!(lights[0], (0, 0, 255));
+        assert_eq!(lights[1], (0, 0, 255));
+        assert_eq!(lights[2], (0, 0, 255));
+        assert_eq!(lights[3], (255, 255, 255));
+    }
+
+    #[test]
+    fn the_walking_light_comes_back_to_the_start() {
+        let source = "\
+last_index = 98
+
+def next_light():
+    set(last_index, 0, 0, 255)
+
+    last_index = last_index + 1
+
+    if last_index == len():
+        last_index = 0
+
+    set(last_index, 255, 255, 255)
+
+repeat 2:
+    next_light()
+";
+
+        let lights = run(source);
+
+        assert_eq!(lights[98], (0, 0, 255));
+        assert_eq!(lights[99], (0, 0, 255));
+        assert_eq!(lights[0], (255, 255, 255));
     }
 }

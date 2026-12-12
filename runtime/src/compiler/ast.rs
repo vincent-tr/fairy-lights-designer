@@ -46,12 +46,17 @@ pub enum Node {
     Loop(Loop),
     Break(Break),
     Continue(Continue),
+    Def(Def),
+    Call(Call),
+    Return(Return),
+    Inlined(Inlined),
     Literal(Literal),
     Arithmetic(Arithmetic),
     Between(Between),
     Rand(Rand),
     GetVariable(GetVariable),
     SetVariable(SetVariable),
+    SetVariables(SetVariables),
     Len(Len),
     Get(Get),
     Set(Set),
@@ -75,12 +80,17 @@ impl AstDisplay for Node {
             Node::Loop(l) => l.display(writer),
             Node::Break(b) => b.display(writer),
             Node::Continue(c) => c.display(writer),
+            Node::Def(d) => d.display(writer),
+            Node::Call(c) => c.display(writer),
+            Node::Return(r) => r.display(writer),
+            Node::Inlined(i) => i.display(writer),
             Node::Literal(l) => l.display(writer),
             Node::Arithmetic(a) => a.display(writer),
             Node::Between(b) => b.display(writer),
             Node::Rand(r) => r.display(writer),
             Node::GetVariable(g) => g.display(writer),
             Node::SetVariable(s) => s.display(writer),
+            Node::SetVariables(s) => s.display(writer),
             Node::Len(l) => l.display(writer),
             Node::Get(g) => g.display(writer),
             Node::Set(s) => s.display(writer),
@@ -365,6 +375,92 @@ impl AstDisplay for Continue {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Def {
+    pub name: String,
+    pub parameters: Vec<String>,
+    pub body: Box<Node>,
+}
+
+impl AstDisplay for Def {
+    fn display(&self, writer: &mut AstDisplayWriter) {
+        writer.write("Def(name=");
+        writer.write(&self.name);
+        writer.write(", parameters=");
+        writer.write(&self.parameters.join(" "));
+        writer.writeln(")");
+
+        writer.indent();
+        self.body.display(writer);
+        writer.finish_line();
+        writer.dedent();
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Call {
+    pub name: String,
+    pub arguments: Vec<Box<Node>>,
+}
+
+impl AstDisplay for Call {
+    fn display(&self, writer: &mut AstDisplayWriter) {
+        writer.write("Call(name=");
+        writer.write(&self.name);
+
+        for argument in &self.arguments {
+            writer.write(", ");
+            argument.display(writer);
+        }
+
+        writer.write(")");
+    }
+}
+
+/// Zero values is a bare `return`. More than one is a function that feeds a
+/// `r, g, b = ...` line.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Return {
+    pub values: Vec<Box<Node>>,
+}
+
+impl AstDisplay for Return {
+    fn display(&self, writer: &mut AstDisplayWriter) {
+        writer.write("Return(");
+
+        for (index, value) in self.values.iter().enumerate() {
+            if index > 0 {
+                writer.write(", ");
+            }
+            value.display(writer);
+        }
+
+        writer.write(")");
+    }
+}
+
+/// One call site, with the body of the function written out in place. The
+/// results are the variables its `Return` nodes write to, and every one of
+/// those jumps to the end of this node.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Inlined {
+    pub results: Vec<String>,
+    pub body: Box<Node>,
+}
+
+impl AstDisplay for Inlined {
+    fn display(&self, writer: &mut AstDisplayWriter) {
+        writer.write("Inlined(results=");
+        writer.write(&self.results.join(" "));
+        writer.writeln(")");
+
+        writer.indent();
+        self.body.display(writer);
+        writer.finish_line();
+        writer.dedent();
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Literal {
     pub value: i32,
 }
@@ -470,6 +566,24 @@ impl AstDisplay for SetVariable {
     fn display(&self, writer: &mut AstDisplayWriter) {
         writer.write("SetVariable(variable=");
         writer.write(&self.variable);
+        writer.write(", value=");
+        self.value.display(writer);
+        writer.write(")");
+    }
+}
+
+/// The several names on the left of an 'a, b = f(...)' line. The value is
+/// always a call, since nothing else gives back more than one thing.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SetVariables {
+    pub variables: Vec<String>,
+    pub value: Box<Node>,
+}
+
+impl AstDisplay for SetVariables {
+    fn display(&self, writer: &mut AstDisplayWriter) {
+        writer.write("SetVariables(variables=");
+        writer.write(&self.variables.join(" "));
         writer.write(", value=");
         self.value.display(writer);
         writer.write(")");
